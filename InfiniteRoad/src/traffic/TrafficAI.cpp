@@ -18,7 +18,7 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
     RoadQueryResult rq = world.queryAtDistance(car.distAlongRoad);
     if (!rq.valid) return;
 
-    float desiredSpeed = car.targetSpeed;
+    float desiredSpeed = car.targetSpeed * (0.94f + 0.12f * clampf(car.driverAggression, 0.0f, 1.0f));
     float baseLane = clampf(rq.halfWidth * 0.45f, 1.8f, 3.0f) * static_cast<float>(car.direction);
     car.targetLaneOff = baseLane;
     car.braking = false;
@@ -59,13 +59,23 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
             if (other.direction != car.direction) continue;
 
             float gap = (other.distAlongRoad - car.distAlongRoad) * static_cast<float>(car.direction);
-            float minGap = 0.5f * (car.length + other.length) + 12.0f;
-            if (gap > 0.0f && gap < minGap + 18.0f && std::fabs(other.laneOff - car.laneOff) < 2.2f) {
-                if (gap < minGap) {
+            const float reactionTime = clampf(car.reactionTime, 0.55f, 1.60f);
+            const float closingSpeed = std::max(0.0f, car.speed - other.speed);
+            const float minGap = 0.5f * (car.length + other.length) + 7.0f +
+                                 car.speed * reactionTime;
+            const float reactionGap = minGap + closingSpeed * 0.75f +
+                                      (other.braking ? 9.0f : 0.0f);
+            if (gap > 0.0f && gap < reactionGap + 12.0f &&
+                std::fabs(other.laneOff - car.laneOff) < 2.2f) {
+                if (gap < reactionGap) {
                     blockedAhead = true;
-                    blockingSpd = std::min(blockingSpd, other.speed * 0.90f);
+                    const float speedMargin = other.braking ? 2.0f : 0.8f;
+                    blockingSpd = std::min(blockingSpd,
+                        std::max(0.0f, other.speed - speedMargin));
+                    if (other.braking && gap < minGap + 12.0f) car.braking = true;
                 } else {
-                    desiredSpeed = std::min(desiredSpeed, other.speed);
+                    desiredSpeed = std::min(desiredSpeed,
+                        std::max(0.0f, other.speed - (other.braking ? 1.4f : 0.25f)));
                 }
             }
         }
@@ -112,7 +122,8 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
         }
 
         if (car.kind != TK_TRUCK && car.kind != TK_BUS &&
-            blockedAhead && car.overtakeTimer <= 0.0f && passLaneClear) {
+            car.driverAggression > 0.38f && blockedAhead &&
+            car.overtakeTimer <= 0.0f && passLaneClear) {
             car.overtakeTimer = 2.2f;
         }
 
