@@ -23,10 +23,10 @@ void Menu::handleInput(GameSettings& s, bool upPressed, bool downPressed,
             if (delta != 0) s.analogSens = clampf(s.analogSens + delta * 0.1f, 0.5f, 2.0f);
             break;
         case 3: // Camera distance
-            if (delta != 0) s.camDist = clampf(s.camDist + delta * 0.5f, 6.5f, 14.0f);
+            if (delta != 0) s.camDist = clampf(s.camDist + delta * 0.5f, 9.5f, 15.0f);
             break;
         case 4: // Camera height
-            if (delta != 0) s.camHeight = clampf(s.camHeight + delta * 0.3f, 2.2f, 6.5f);
+            if (delta != 0) s.camHeight = clampf(s.camHeight + delta * 0.3f, 3.2f, 7.0f);
             break;
         case 5: // Master volume
             if (delta != 0) s.masterVolume = clampf(s.masterVolume + delta * 0.1f, 0.0f, 1.0f);
