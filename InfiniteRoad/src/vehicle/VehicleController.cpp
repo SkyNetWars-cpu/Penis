@@ -53,6 +53,7 @@ DriveInput VehicleController::computeInput(const VehicleState& v, const WorldStr
     float speedLimit = 38.5f; // ~139 km/h on clear, predictable road
     bool leftLaneSafe = true;
     float nearestLeadGap = 1000.0f;
+    float nearestOncomingGap = 1000.0f;
     float leadSpeed = speedLimit;
     if (traffic && trafficCount > 0) {
         for (int i = 0; i < trafficCount; ++i) {
@@ -63,7 +64,7 @@ DriveInput VehicleController::computeInput(const VehicleState& v, const WorldStr
 
             if (tc.direction < 0 && dAhead < 58.0f) {
                 leftLaneSafe = false;
-                if (dAhead < 38.0f) speedLimit = std::min(speedLimit, 17.0f);
+                nearestOncomingGap = std::min(nearestOncomingGap, dAhead);
             }
             if (tc.direction > 0 && std::fabs(tc.laneOff - desiredLane) < 2.4f &&
                 dAhead < nearestLeadGap) {
@@ -76,6 +77,11 @@ DriveInput VehicleController::computeInput(const VehicleState& v, const WorldStr
         }
     }
 
+    if (desiredLane < 0.0f && !leftLaneSafe) {
+        desiredLane = clampf(rqNear.halfWidth * 0.44f, 1.8f, 3.0f);
+        if (nearestOncomingGap < 34.0f)
+            speedLimit = std::min(speedLimit, 18.0f);
+    }
     if (nearestLeadGap < 42.0f && leadSpeed < speedLimit - 1.0f) {
         if (leftLaneSafe) {
             desiredLane = -clampf(rqNear.halfWidth * 0.38f, 1.5f, 2.6f);
