@@ -71,6 +71,8 @@ void TrafficManager::update(VehicleState& player, float playerTripDist,
     outPassbyVol = 0.0f;
     outSirenVol = 0.0f;
     outHorn = false;
+    const RoadQueryResult playerRoad = world.queryClosest(player.pos);
+    const float playerLane = playerRoad.valid ? playerRoad.signedLat : 1000.0f;
     if (hornCooldown_ > 0.0f) hornCooldown_ -= dt;
     if (collisionCooldown_ > 0.0f) collisionCooldown_ -= dt;
 
@@ -90,7 +92,8 @@ void TrafficManager::update(VehicleState& player, float playerTripDist,
             continue;
         }
 
-        TrafficAI::updateCar(cars_[i], i, cars_, MAX_TRAFFIC, player, playerTripDist, world, dt);
+        TrafficAI::updateCar(cars_[i], i, cars_, MAX_TRAFFIC, player,
+                             playerTripDist, world, dt, playerLane);
 
         // Recycle cars too far behind or far ahead of player
         float rel = cars_[i].distAlongRoad - playerTripDist;
