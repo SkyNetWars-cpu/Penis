@@ -17,8 +17,8 @@ void Game::init(uint32_t seed) {
 
     settings_.autopilot = true;    // Bot drives smoothly by default
     settings_.analogSens = 1.0f;
-    settings_.camDist = 8.6f;
-    settings_.camHeight = 3.5f;
+    settings_.camDist = 11.5f;
+    settings_.camHeight = 4.4f;
     settings_.masterVolume = 0.85f;
     settings_.paused = false;
     settings_.menuIndex = 0;
