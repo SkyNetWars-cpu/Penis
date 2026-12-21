@@ -203,6 +203,7 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
         car.overtakeTimer = 0.0f;
     }
 
+    const float speedBeforeAdjustment = car.speed;
     float accel = (desiredSpeed > car.speed) ? 5.2f : 8.4f;
     if (car.speed < desiredSpeed) car.speed = std::min(desiredSpeed, car.speed + accel * dt);
     else car.speed = std::max(desiredSpeed, car.speed - accel * dt);
@@ -211,6 +212,9 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
     } else if (car.speed > desiredSpeed + 1.5f) {
         car.braking = true;
     }
+    // Preserve brake-light state even when one frame of deceleration has not
+    // yet accumulated a 1.5 m/s speed error.
+    if (desiredSpeed < speedBeforeAdjustment - 0.25f) car.braking = true;
 
     car.laneOff = lerpf(car.laneOff, car.targetLaneOff, clampf(dt * (farMode ? 5.0f : 3.2f), 0.0f, 1.0f));
     car.distAlongRoad += car.speed * static_cast<float>(car.direction) * dt;
