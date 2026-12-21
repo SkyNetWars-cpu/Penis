@@ -9,7 +9,7 @@
 - An active pass is cancelled when oncoming or same-direction traffic enters the corridor.
 - Traffic reacts to the player using road-relative gap and time-to-collision estimates.
 - Emergency vehicles with an active siren request a corridor: nearby traffic (including far-field simulated traffic) moves toward the outer shoulder of its own travel direction, reduces target speed, and cancels an active pass. The yield rule does not instruct traffic to cross the road centre line.
-- Traffic collision detection uses oriented-box SAT, followed by a normal impulse and a damage cooldown.
+- Traffic collision detection uses oriented-box SAT, followed by a normal impulse and a damage cooldown. A vertical-overlap guard prevents false impacts between vehicles on separated road decks.
 
 ## Regression coverage
 
@@ -19,7 +19,8 @@
 - mirrored pass initiation for traffic travelling in the reverse direction;
 - shoulder yielding and deceleration for an emergency vehicle approaching from behind;
 - emergency yielding while the regular far-field AI shortcut is active;
-- cautious-driver reaction to a lead vehicle braking.
+- cautious-driver reaction to a lead vehicle braking;
+- bounded per-spawn driver aggression/reaction-time variation and class-specific heavy/emergency profiles.
 
 ## Validation status
 
