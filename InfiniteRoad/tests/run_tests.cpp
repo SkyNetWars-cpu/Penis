@@ -266,6 +266,31 @@ static void testTrafficOvertakeSafety() {
     TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
     check(bot.overtakeTimer <= 0.0f && bot.targetLaneOff > 0.0f,
           "Traffic AI aborts an active pass when oncoming traffic enters the passing lane");
+
+    // An emergency vehicle approaching from behind must make ordinary traffic
+    // yield to its own-direction shoulder without crossing the road centre.
+    bot.distAlongRoad = 100.0f;
+    bot.direction = 1;
+    bot.kind = TK_CAR;
+    bot.speed = 20.0f;
+    bot.targetSpeed = 24.0f;
+    bot.laneOff = clampf(rq.halfWidth * 0.45f, 1.8f, 3.0f);
+    bot.targetLaneOff = bot.laneOff;
+    bot.overtakeTimer = 0.0f;
+    blocker.active = false;
+    oncoming.active = true;
+    oncoming.kind = TK_EMERGENCY;
+    oncoming.siren = true;
+    oncoming.direction = 1;
+    oncoming.distAlongRoad = 58.0f;
+    oncoming.laneOff = bot.laneOff;
+    oncoming.speed = 29.0f;
+    oncoming.targetSpeed = 29.0f;
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    check(bot.targetLaneOff > bot.laneOff && bot.targetLaneOff > 0.0f,
+          "Traffic yields toward its own shoulder for an emergency vehicle approaching from behind");
+    check(bot.speed < 20.0f || bot.braking,
+          "Traffic slows or brakes to let an approaching emergency vehicle pass");
 }
 
 static void testAudioAssetsAndMixer() {
