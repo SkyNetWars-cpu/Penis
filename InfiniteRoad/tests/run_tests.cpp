@@ -130,6 +130,31 @@ static void testRoadContinuityAndDiversity() {
     check(static_cast<int>(sizeof(ws.pool)) == poolBytesStart, "Fixed memory pool invariance");
 }
 
+static void testClosestRoadQueries() {
+    WorldStreamer ws;
+    ws.init(161803u);
+    int checked = 0;
+    for (float dist = 12.0f; dist < 260.0f; dist += 17.0f) {
+        const RoadQueryResult expected = ws.queryAtDistance(dist);
+        if (!expected.valid) continue;
+        const Vec3 point{
+            expected.roadCenter.x + expected.right.x * 1.7f,
+            expected.roadY + 0.06f,
+            expected.roadCenter.z + expected.right.z * 1.7f
+        };
+        const RoadQueryResult actual = ws.queryClosest(point);
+        check(actual.valid, "Closest-road query returns a valid nearby segment");
+        if (actual.valid) {
+            check(std::fabs(actual.signedLat - 1.7f) < 0.25f,
+                  "AABB-pruned closest-road query preserves lateral projection");
+            check(std::fabs(actual.distAlongTrip - dist) < 2.0f,
+                  "AABB-pruned closest-road query preserves longitudinal projection");
+            checked++;
+        }
+    }
+    check(checked >= 8, "Closest-road pruning is exercised across multiple segments");
+}
+
 static void testSeedDeterminism() {
     WorldStreamer a, b, c;
     a.init(777777u);
@@ -576,6 +601,7 @@ static void testAudioAssetsAndMixer() {
 
 int main() {
     testRoadContinuityAndDiversity();
+    testClosestRoadQueries();
     testSeedDeterminism();
     testVehiclePhysicsAndAutopilot();
     testTrafficDriverProfiles();
