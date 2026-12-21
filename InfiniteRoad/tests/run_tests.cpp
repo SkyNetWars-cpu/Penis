@@ -316,6 +316,45 @@ static void testTrafficCollisionResponse() {
           "Vertically separated vehicles do not collide through a road deck");
 }
 
+static void testTrafficPlayerAvoidance() {
+    WorldStreamer ws;
+    ws.init(271828u);
+    RoadQueryResult rq = ws.queryAtDistance(50.0f);
+    check(rq.valid, "Player-avoidance test has a valid road sample");
+    if (!rq.valid) return;
+
+    const float yaw = std::atan2(rq.tangent.x, rq.tangent.z);
+    VehicleState player{};
+    player.pos = {rq.roadCenter.x + rq.right.x * 2.5f,
+                  rq.roadY + 0.06f,
+                  rq.roadCenter.z + rq.right.z * 2.5f};
+    player.heading = yaw;
+    player.speed = 0.0f;
+
+    TrafficManager manager;
+    manager.init(271828u);
+    TrafficCar& car = manager.cars_[0];
+    car.active = true;
+    car.kind = TK_CAR;
+    car.direction = 1;
+    car.distAlongRoad = 40.0f;
+    car.speed = 20.0f;
+    car.targetSpeed = 24.0f;
+    car.length = 4.2f;
+    car.width = 1.8f;
+    car.height = 1.42f;
+    car.laneOff = 2.5f;
+    car.targetLaneOff = 2.5f;
+    car.driverAggression = 0.6f;
+    car.reactionTime = 0.9f;
+
+    float passby = 0.0f, siren = 0.0f;
+    bool horn = false;
+    manager.update(player, 50.0f, ws, 1.0f / 60.0f, passby, siren, horn);
+    check(car.braking && car.speed < 20.0f,
+          "Traffic brakes for a stationary player occupying its lane");
+}
+
 static void testTrafficOvertakeSafety() {
     WorldStreamer ws;
     ws.init(424242u);
@@ -541,6 +580,7 @@ int main() {
     testVehiclePhysicsAndAutopilot();
     testTrafficDriverProfiles();
     testTrafficCollisionResponse();
+    testTrafficPlayerAvoidance();
     testTrafficOvertakeSafety();
     testAudioAssetsAndMixer();
 
