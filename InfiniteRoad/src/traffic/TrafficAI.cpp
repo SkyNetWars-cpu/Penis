@@ -46,6 +46,11 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
     }
 
     if (farMode) {
+        // Distant traffic still respects basic corner-speed limits; only the
+        // expensive passing/player interaction planner is skipped.
+        if (std::fabs(rq.curvature) > 0.020f) desiredSpeed = std::min(desiredSpeed, 14.0f);
+        else if (std::fabs(rq.curvature) > 0.012f) desiredSpeed = std::min(desiredSpeed, 19.0f);
+
         // Keep distant traffic collision-safe without running the full near-field
         // planner: one linear pass handles following and brake-light anticipation.
         for (int j = 0; j < count; ++j) {
