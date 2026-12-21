@@ -1,13 +1,13 @@
 #include <pspkernel.h>
 #include <pspctrl.h>
 #include <psppower.h>
-#include <pspdisplay.h>
 #include <psprtc.h>
 #include <cstring>
 
-#include "simulation.h"
-#include "renderer.h"
-#include "audio.h"
+#include "AudioManager.h"
+#include "CityRenderer.h"
+#include "GameCore.h"
+#include "SaveSystem.h"
 
 PSP_MODULE_INFO("AutonomousCity", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
@@ -32,26 +32,27 @@ void setupCallbacks() {
 }
 
 int main() {
-    // Full 333 MHz CPU / 166 MHz bus clock for locked 30 FPS city simulation
     scePowerSetClockFrequency(333, 333, 166);
     setupCallbacks();
 
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
 
-    static ac::Simulation sim;
-    static ac::PspRenderer renderer;
-    static ac::PspAudio audio;
+    static ac::GameCore core;
+    static ac::CityRenderer renderer;
+    static ac::AudioManager audio;
+    static ac::SaveSystem saveSys;
 
-    sim.init();
+    ac::EconomyData loaded{};
+    bool hasSave = saveSys.load(loaded);
+    core.init(hasSave ? &loaded : nullptr);
     renderer.init();
     audio.init();
 
     uint64_t prevTick = 0;
     uint32_t tickRes = sceRtcGetTickResolution();
     sceRtcGetCurrentTick(&prevTick);
-
-    unsigned int prevButtons = 0;
+    unsigned int prevBtns = 0;
 
     while (g_running) {
         uint64_t curTick = 0;
@@ -64,39 +65,45 @@ int main() {
         SceCtrlData pad;
         std::memset(&pad, 0, sizeof(pad));
         sceCtrlPeekBufferPositive(&pad, 1);
-        unsigned int pressed = pad.Buttons & ~prevButtons;
-        prevButtons = pad.Buttons;
+        unsigned int pressed = pad.Buttons & ~prevBtns;
+        prevBtns = pad.Buttons;
 
-        // Analog stick & D-Pad smooth observer camera pan
-        float ax = (static_cast<int>(pad.Lx) - 128) / 128.0f;
-        float ay = (static_cast<int>(pad.Ly) - 128) / 128.0f;
-        float panX = (pad.Buttons & PSP_CTRL_RIGHT) ? 1.0f : (pad.Buttons & PSP_CTRL_LEFT) ? -1.0f : (ax > 0.25f || ax < -0.25f ? ax : 0.0f);
-        float panY = (pad.Buttons & PSP_CTRL_DOWN) ? 1.0f : (pad.Buttons & PSP_CTRL_UP) ? -1.0f : (ay > 0.25f || ay < -0.25f ? ay : 0.0f);
-        if (panX != 0.0f || panY != 0.0f) {
-            float spd = 380.0f / sim.camZoom;
-            sim.panCamera(panX * spd * dt, panY * spd * dt);
+        if (core.garageOpen) {
+            if (pressed & PSP_CTRL_UP) core.selectedUpgrade = (core.selectedUpgrade + ac::UPG_COUNT - 1) % ac::UPG_COUNT;
+            if (pressed & PSP_CTRL_DOWN) core.selectedUpgrade = (core.selectedUpgrade + 1) % ac::UPG_COUNT;
+            if (pressed & PSP_CTRL_CROSS) core.buySelectedUpgrade();
+            if (pressed & PSP_CTRL_TRIANGLE || pressed & PSP_CTRL_CIRCLE) core.garageOpen = false;
+        } else {
+            float ax = (static_cast<int>(pad.Lx) - 128) / 128.0f;
+            float ay = (static_cast<int>(pad.Ly) - 128) / 128.0f;
+            float px = (pad.Buttons & PSP_CTRL_RIGHT) ? 1.0f : (pad.Buttons & PSP_CTRL_LEFT) ? -1.0f : ((ax > 0.25f || ax < -0.25f) ? ax : 0.0f);
+            float py = (pad.Buttons & PSP_CTRL_DOWN) ? 1.0f : (pad.Buttons & PSP_CTRL_UP) ? -1.0f : ((ay > 0.25f || ay < -0.25f) ? ay : 0.0f);
+            if (px != 0.0f || py != 0.0f) {
+                float spd = 380.0f / core.camera.zoom;
+                core.camera.panBy(px * spd * dt, py * spd * dt);
+            }
+
+            if (pressed & PSP_CTRL_LTRIGGER) core.camera.cycleMode(-1);
+            if (pressed & PSP_CTRL_RTRIGGER) core.camera.cycleMode(1);
+            if (pressed & PSP_CTRL_CROSS) core.paused = !core.paused;
+            if (pressed & PSP_CTRL_CIRCLE) { core.weather.cycleNext(); core.pushNotif(core.weather.getLabel(), 0, 3.0f); }
+            if (pressed & PSP_CTRL_SQUARE) core.triggerRandomEvent();
+            if (pressed & PSP_CTRL_TRIANGLE) core.garageOpen = true;
+            if (pressed & PSP_CTRL_SELECT) core.cycleSimSpeed();
+            if (pressed & PSP_CTRL_START) core.camera.setMode(ac::CAM_FOLLOW);
         }
 
-        // Buttons mapping
-        if (pressed & PSP_CTRL_LTRIGGER) sim.cycleCameraMode(-1);
-        if (pressed & PSP_CTRL_RTRIGGER) sim.cycleCameraMode(1);
-        if (pressed & PSP_CTRL_CROSS) sim.paused = !sim.paused;
-        if (pressed & PSP_CTRL_CIRCLE) sim.cycleWeather();
-        if (pressed & PSP_CTRL_SQUARE) sim.triggerEvent();
-        if (pressed & PSP_CTRL_TRIANGLE) {
-            sim.simSpeed = (sim.simSpeed < 1.5f) ? 2.0f : (sim.simSpeed < 3.0f ? 4.0f : 1.0f);
-        }
-        if (pressed & PSP_CTRL_START) {
-            sim.camMode = ac::CAM_FOLLOW;
-            sim.camZoom = 0.56f;
-            sim.camIdle = 99.0f;
+        core.step(dt);
+        if (core.saveDirty) {
+            saveSys.save(core.economy.data);
+            core.saveDirty = false;
         }
 
-        sim.step(dt);
-        renderer.render(sim);
-        audio.update(sim);
+        renderer.render(core);
+        audio.update(core, dt);
     }
 
+    saveSys.save(core.economy.data);
     audio.shutdown();
     renderer.shutdown();
     sceKernelExitGame();

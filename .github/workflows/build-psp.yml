@@ -31,4 +31,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AutonomousCity-PSP-EBOOT
-          path: psp/EBOOT.PBP
+          path: |
+            psp/EBOOT.PBP
+            psp/audio/
