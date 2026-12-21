@@ -6,6 +6,7 @@
 #include "../src/vehicle/Vehicle.h"
 #include "../src/traffic/TrafficManager.h"
 #include "../src/traffic/TrafficAI.h"
+#include "../src/traffic/TrafficVehicle.h"
 #include "../src/environment/TimeOfDay.h"
 #include "../src/environment/WeatherSystem.h"
 #include "../src/graphics/Culling.h"
@@ -213,6 +214,32 @@ static void testVehiclePhysicsAndAutopilot() {
     }
     std::printf("GRIP TEST: drySpdAfter1sBrk=%.2f snowSpdAfter1sBrk=%.2f\n", dryV.speed, snowV.speed);
     check(dryV.speed < snowV.speed, "Snow/low grip increases braking distance compared to dry asphalt");
+}
+
+static void testTrafficDriverProfiles() {
+    Rng rng(9001u);
+    float minAggression = 1.0f;
+    float maxAggression = 0.0f;
+    for (int i = 0; i < 24; ++i) {
+        TrafficCar car{};
+        TrafficVehicle::configure(car, static_cast<uint16_t>(i + 1), TK_CAR,
+                                  100.0f + i * 12.0f, 1, rng);
+        minAggression = std::min(minAggression, car.driverAggression);
+        maxAggression = std::max(maxAggression, car.driverAggression);
+        check(car.driverAggression >= 0.15f && car.driverAggression <= 0.95f,
+              "Normal traffic driver aggression remains in configured bounds");
+        check(car.reactionTime >= 0.70f && car.reactionTime <= 1.35f,
+              "Normal traffic reaction time remains in configured bounds");
+    }
+
+    TrafficCar truck{}, emergency{};
+    TrafficVehicle::configure(truck, 100, TK_TRUCK, 500.0f, 1, rng);
+    TrafficVehicle::configure(emergency, 101, TK_EMERGENCY, 600.0f, 1, rng);
+    check(maxAggression - minAggression > 0.25f,
+          "Traffic spawns contain visibly distinct cautious and assertive profiles");
+    check(truck.driverAggression < emergency.driverAggression &&
+          truck.reactionTime > emergency.reactionTime,
+          "Heavy vehicles use cautious profiles while emergency vehicles react faster");
 }
 
 static void testTrafficOvertakeSafety() {
@@ -438,6 +465,7 @@ int main() {
     testRoadContinuityAndDiversity();
     testSeedDeterminism();
     testVehiclePhysicsAndAutopilot();
+    testTrafficDriverProfiles();
     testTrafficOvertakeSafety();
     testAudioAssetsAndMixer();
 
