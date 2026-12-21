@@ -12,8 +12,8 @@ public:
     void render(PSPGU& gu, const TextureManager& tex,
                 const VehicleState& v, float totalTripMeters,
                 float hour, const char* biomeNameRu, const char* weatherNameRu,
-                const char* camModeRu, bool autopilot, const PerfStats& perf,
-                const char* eventBannerRu) const;
+                const char* camModeRu, bool autopilot, float surfaceGrip, float signedLat,
+                const PerfStats& perf, const char* eventBannerRu) const;
 };
 
 } // namespace ir
