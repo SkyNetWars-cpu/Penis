@@ -27,25 +27,26 @@ static int g_roadN = 0, g_shoulderN = 0, g_terrainN = 0, g_foliageN = 0;
 static int g_buildN = 0, g_solidN = 0, g_glowN = 0, g_lineN = 0;
 static float g_animSec = 0.0f;
 
+struct RotationBasis {
+    float cr, sr, cp, sp, cy, sy;
+
+    RotationBasis(float yaw, float pitch, float roll)
+        : cr(fastCos(roll)), sr(fastSin(roll)),
+          cp(fastCos(pitch)), sp(fastSin(pitch)),
+          cy(fastCos(yaw)), sy(fastSin(yaw)) {}
+
+    Vec3 apply(const Vec3& p) const {
+        // Roll (Z), Pitch (X), Yaw (Y); trigonometry is shared by all vertices.
+        const float x1 = p.x * cr - p.y * sr;
+        const float y1 = p.x * sr + p.y * cr;
+        const float y2 = y1 * cp - p.z * sp;
+        const float z2 = y1 * sp + p.z * cp;
+        return {x1 * cy + z2 * sy, y2, -x1 * sy + z2 * cy};
+    }
+};
+
 static inline Vec3 rotLocal(const Vec3& p, float yaw, float pitch, float roll) {
-    // Roll (Z), Pitch (X), Yaw (Y)
-    float cr = fastCos(roll), sr = fastSin(roll);
-    float cp = fastCos(pitch), sp = fastSin(pitch);
-    float cy = fastCos(yaw), sy = fastSin(yaw);
-
-    float x1 = p.x * cr - p.y * sr;
-    float y1 = p.x * sr + p.y * cr;
-    float z1 = p.z;
-
-    float y2 = y1 * cp - z1 * sp;
-    float z2 = y1 * sp + z1 * cp;
-    float x2 = x1;
-
-    return {
-        x2 * cy + z2 * sy,
-        y2,
-        -x2 * sy + z2 * cy
-    };
+    return RotationBasis(yaw, pitch, roll).apply(p);
 }
 
 void Renderer::init() {
@@ -92,8 +93,9 @@ void Renderer::emitBoxCV(VertCV* buf, int& count, int cap,
         {-hx,  hy, -hz}, { hx,  hy, -hz}, { hx,  hy,  hz}, {-hx,  hy,  hz}
     };
     Vec3 w[8];
+    const RotationBasis rotation(yaw, pitch, roll);
     for (int i = 0; i < 8; ++i) {
-        Vec3 r = rotLocal(loc[i], yaw, pitch, roll);
+        Vec3 r = rotation.apply(loc[i]);
         w[i] = {center.x + r.x, center.y + r.y, center.z + r.z};
     }
     // Top (bright), Sides (shaded), Front/Back (mid)
@@ -113,8 +115,9 @@ void Renderer::emitBoxTCV(VertTCV* buf, int& count, int cap,
         {-hx,  hy, -hz}, { hx,  hy, -hz}, { hx,  hy,  hz}, {-hx,  hy,  hz}
     };
     Vec3 w[8];
+    const RotationBasis rotation(yaw, 0.0f, 0.0f);
     for (int i = 0; i < 8; ++i) {
-        Vec3 r = rotLocal(loc[i], yaw, 0.0f, 0.0f);
+        Vec3 r = rotation.apply(loc[i]);
         w[i] = {center.x + r.x, center.y + r.y, center.z + r.z};
     }
     float u = std::max(1.0f, hx * uvScale);
@@ -294,8 +297,9 @@ void Renderer::emitVehicle(const VehicleState& v, float ambient) {
     // Contact shadow right under car
     const float shX = 1.15f, shZ = 2.45f;
     float cy = fastCos(v.heading), sy = fastSin(v.heading);
+    const RotationBasis vehicleRotation(v.heading, v.pitch, v.roll);
     auto pt = [&](float lx, float ly, float lz) -> Vec3 {
-        Vec3 r = rotLocal({lx, ly, lz}, v.heading, v.pitch, v.roll);
+        Vec3 r = vehicleRotation.apply({lx, ly, lz});
         return {v.pos.x + r.x, v.pos.y + r.y, v.pos.z + r.z};
     };
     Vec3 s0{v.pos.x - shX * cy - shZ * sy, v.pos.y + 0.04f, v.pos.z + shX * sy - shZ * cy};
@@ -367,7 +371,8 @@ void Renderer::emitTrafficCar(const TrafficCar& tc, float ambient, bool headligh
     float hy = tc.height * 0.5f;
 
     // Contact shadow
-    Vec3 r = rotLocal({0.0f, 0.04f, 0.0f}, tc.heading, 0, 0);
+    const RotationBasis trafficRotation(tc.heading, 0.0f, 0.0f);
+    Vec3 r = trafficRotation.apply({0.0f, 0.04f, 0.0f});
     float cy = fastCos(tc.heading), sy = fastSin(tc.heading);
     Vec3 s0{tc.pos.x + r.x - hx * cy - hz * sy, tc.pos.y + 0.04f, tc.pos.z + hx * sy - hz * cy};
     Vec3 s1{tc.pos.x + r.x + hx * cy - hz * sy, tc.pos.y + 0.04f, tc.pos.z - hx * sy - hz * cy};
@@ -378,7 +383,7 @@ void Renderer::emitTrafficCar(const TrafficCar& tc, float ambient, bool headligh
     if (tc.kind == TK_TRUCK || tc.kind == TK_BUS) {
         emitBoxCV(g_solidBuf, g_solidN, CAP_SOLID, {tc.pos.x, tc.pos.y + hy + 0.25f, tc.pos.z},
                   hx, hy - 0.12f, hz, tc.heading, 0, 0, c1);
-        Vec3 front = rotLocal({0.0f, 0.85f, hz * 0.72f}, tc.heading, 0, 0);
+        Vec3 front = trafficRotation.apply({0.0f, 0.85f, hz * 0.72f});
         emitBoxCV(g_solidBuf, g_solidN, CAP_SOLID, {tc.pos.x + front.x, tc.pos.y + front.y, tc.pos.z + front.z},
                   hx * 0.96f, 0.65f, hz * 0.28f, tc.heading, 0, 0, c2);
     } else {
@@ -397,11 +402,11 @@ void Renderer::emitTrafficCar(const TrafficCar& tc, float ambient, bool headligh
     }
 
     // Taillights / headlights
-    Vec3 tailPos = rotLocal({0.0f, 0.72f, -hz - 0.04f}, tc.heading, 0, 0);
+    Vec3 tailPos = trafficRotation.apply({0.0f, 0.72f, -hz - 0.04f});
     emitBoxCV(g_solidBuf, g_solidN, CAP_SOLID, {tc.pos.x + tailPos.x, tc.pos.y + tailPos.y, tc.pos.z + tailPos.z},
               hx * 0.78f, 0.08f, 0.04f, tc.heading, 0, 0, tc.braking ? abgr(255, 36, 26) : abgr(155, 24, 24));
     if (headlightsOn) {
-        Vec3 headPos = rotLocal({0.0f, 0.72f, hz + 0.04f}, tc.heading, 0, 0);
+        Vec3 headPos = trafficRotation.apply({0.0f, 0.72f, hz + 0.04f});
         emitBoxCV(g_solidBuf, g_solidN, CAP_SOLID, {tc.pos.x + headPos.x, tc.pos.y + headPos.y, tc.pos.z + headPos.z},
                   hx * 0.74f, 0.08f, 0.04f, tc.heading, 0, 0, abgr(255, 246, 194));
     }
