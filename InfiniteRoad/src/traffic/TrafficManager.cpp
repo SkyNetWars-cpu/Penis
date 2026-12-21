@@ -119,62 +119,62 @@ void TrafficManager::update(VehicleState& player, float playerTripDist,
             // (e.g. a bridge crossing above/below the player's road).
             const float verticalClearance = 0.5f * (1.45f + traffic.height) + 0.25f;
             if (std::fabs(player.pos.y - traffic.pos.y) < verticalClearance) {
-            // Oriented-box SAT collision in both vehicles' local axes.
-            // This avoids the oversized world-axis AABB on curved roads.
-            const float pfX = std::sin(player.heading), pfZ = std::cos(player.heading);
-            const float prX = std::cos(player.heading), prZ = -std::sin(player.heading);
-            const float tfX = std::sin(traffic.heading), tfZ = std::cos(traffic.heading);
-            const float trX = std::cos(traffic.heading), trZ = -std::sin(traffic.heading);
-            const float dx = player.pos.x - traffic.pos.x;
-            const float dz = player.pos.z - traffic.pos.z;
-            const float pHL = 2.05f, pHW = 0.925f;
-            const float tHL = traffic.length * 0.5f, tHW = traffic.width * 0.5f;
-            const float axes[4][2] = {{prX, prZ}, {pfX, pfZ}, {trX, trZ}, {tfX, tfZ}};
-            float minPenetration = 1e9f;
-            float hitNX = 0.0f, hitNZ = 0.0f;
-            bool overlap = true;
-            for (int axis = 0; axis < 4; ++axis) {
-                const float ax = axes[axis][0], az = axes[axis][1];
-                const float pRadius = pHL * std::fabs(ax * pfX + az * pfZ) +
-                                      pHW * std::fabs(ax * prX + az * prZ);
-                const float tRadius = tHL * std::fabs(ax * tfX + az * tfZ) +
-                                      tHW * std::fabs(ax * trX + az * trZ);
-                const float signedDistance = dx * ax + dz * az;
-                const float penetration = pRadius + tRadius - std::fabs(signedDistance);
-                if (penetration <= 0.0f) { overlap = false; break; }
-                if (penetration < minPenetration) {
-                    minPenetration = penetration;
-                    const float sign = (signedDistance >= 0.0f) ? 1.0f : -1.0f;
-                    hitNX = ax * sign;
-                    hitNZ = az * sign;
-                }
-            }
-            if (overlap) {
-                const float separation = minPenetration + 0.025f;
-                player.pos.x += hitNX * separation * 0.88f;
-                player.pos.z += hitNZ * separation * 0.88f;
-
-                const float trafficVX = tfX * traffic.speed;
-                const float trafficVZ = tfZ * traffic.speed;
-                const float relativeNormalSpeed =
-                    (player.vel.x - trafficVX) * hitNX +
-                    (player.vel.z - trafficVZ) * hitNZ;
-                if (relativeNormalSpeed < 0.0f) {
-                    const float impulse = -relativeNormalSpeed;
-                    player.vel.x += hitNX * impulse * 1.12f;
-                    player.vel.z += hitNZ * impulse * 1.12f;
-                    player.speed = std::max(0.0f, player.speed - impulse * 0.30f);
-                    if (collisionCooldown_ <= 0.0f) {
-                        player.damage = clampf(player.damage +
-                            clampf(impulse * 0.16f, 0.4f, 5.0f), 0.0f, 100.0f);
-                        collisionCooldown_ = 0.55f;
+                // Oriented-box SAT collision in both vehicles' local axes.
+                // This avoids the oversized world-axis AABB on curved roads.
+                const float pfX = std::sin(player.heading), pfZ = std::cos(player.heading);
+                const float prX = std::cos(player.heading), prZ = -std::sin(player.heading);
+                const float tfX = std::sin(traffic.heading), tfZ = std::cos(traffic.heading);
+                const float trX = std::cos(traffic.heading), trZ = -std::sin(traffic.heading);
+                const float dx = player.pos.x - traffic.pos.x;
+                const float dz = player.pos.z - traffic.pos.z;
+                const float pHL = 2.05f, pHW = 0.925f;
+                const float tHL = traffic.length * 0.5f, tHW = traffic.width * 0.5f;
+                const float axes[4][2] = {{prX, prZ}, {pfX, pfZ}, {trX, trZ}, {tfX, tfZ}};
+                float minPenetration = 1e9f;
+                float hitNX = 0.0f, hitNZ = 0.0f;
+                bool overlap = true;
+                for (int axis = 0; axis < 4; ++axis) {
+                    const float ax = axes[axis][0], az = axes[axis][1];
+                    const float pRadius = pHL * std::fabs(ax * pfX + az * pfZ) +
+                                          pHW * std::fabs(ax * prX + az * prZ);
+                    const float tRadius = tHL * std::fabs(ax * tfX + az * tfZ) +
+                                          tHW * std::fabs(ax * trX + az * trZ);
+                    const float signedDistance = dx * ax + dz * az;
+                    const float penetration = pRadius + tRadius - std::fabs(signedDistance);
+                    if (penetration <= 0.0f) { overlap = false; break; }
+                    if (penetration < minPenetration) {
+                        minPenetration = penetration;
+                        const float sign = (signedDistance >= 0.0f) ? 1.0f : -1.0f;
+                        hitNX = ax * sign;
+                        hitNZ = az * sign;
                     }
                 }
-                if (hornCooldown_ <= 0.0f) {
-                    outHorn = true;
-                    hornCooldown_ = 2.5f;
+                if (overlap) {
+                    const float separation = minPenetration + 0.025f;
+                    player.pos.x += hitNX * separation * 0.88f;
+                    player.pos.z += hitNZ * separation * 0.88f;
+    
+                    const float trafficVX = tfX * traffic.speed;
+                    const float trafficVZ = tfZ * traffic.speed;
+                    const float relativeNormalSpeed =
+                        (player.vel.x - trafficVX) * hitNX +
+                        (player.vel.z - trafficVZ) * hitNZ;
+                    if (relativeNormalSpeed < 0.0f) {
+                        const float impulse = -relativeNormalSpeed;
+                        player.vel.x += hitNX * impulse * 1.12f;
+                        player.vel.z += hitNZ * impulse * 1.12f;
+                        player.speed = std::max(0.0f, player.speed - impulse * 0.30f);
+                        if (collisionCooldown_ <= 0.0f) {
+                            player.damage = clampf(player.damage +
+                                clampf(impulse * 0.16f, 0.4f, 5.0f), 0.0f, 100.0f);
+                            collisionCooldown_ = 0.55f;
+                        }
+                    }
+                    if (hornCooldown_ <= 0.0f) {
+                        outHorn = true;
+                        hornCooldown_ = 2.5f;
+                    }
                 }
-            }
             }
         }
     }
