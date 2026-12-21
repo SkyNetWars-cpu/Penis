@@ -40,22 +40,23 @@ void ThirdPersonCamera::update(const VehicleState& v, const WorldStreamer& world
     float targetYaw = wrapAngle(v.heading + v.angularVel * 0.14f);
     smoothYaw_ = wrapAngle(smoothYaw_ + angleDiff(smoothYaw_, targetYaw) * clampf(dt * 4.8f, 0.0f, 1.0f));
 
-    float baseDist = settings.camDist;
-    float baseHeight = settings.camHeight;
+    float baseDist = clampf(settings.camDist, 9.5f, 15.0f);
+    float baseHeight = clampf(settings.camHeight, 3.2f, 7.0f);
     float lookAhead = 7.5f;
 
     if (mode_ == CAM_LOW_ACTION) {
-        baseDist = settings.camDist * 0.78f;
-        baseHeight = std::max(1.85f, settings.camHeight * 0.62f);
+        baseDist = std::max(9.5f, settings.camDist * 0.95f);
+        baseHeight = std::max(3.2f, settings.camHeight * 0.82f);
         lookAhead = 9.0f;
     } else if (mode_ == CAM_HIGH_SCENIC) {
-        baseDist = settings.camDist * 1.38f;
-        baseHeight = settings.camHeight * 1.85f;
+        baseDist = settings.camDist * 1.48f;
+        baseHeight = settings.camHeight * 1.65f;
         lookAhead = 12.0f;
     } else if (mode_ == CAM_FREE_ORBIT) {
         orbitYawOffset_ = wrapAngle(orbitYawOffset_ + freeOrbitStickX * settings.analogSens * 2.1f * dt);
         orbitPitchOffset_ = clampf(orbitPitchOffset_ + freeOrbitStickY * settings.analogSens * 1.4f * dt, -0.45f, 1.25f);
-        baseHeight = clampf(settings.camHeight + orbitPitchOffset_ * 3.8f, 1.6f, 10.5f);
+        baseDist = std::max(9.5f, settings.camDist);
+        baseHeight = clampf(settings.camHeight + orbitPitchOffset_ * 3.0f, 3.2f, 10.5f);
         lookAhead = 2.0f;
     }
 
