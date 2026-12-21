@@ -383,7 +383,7 @@ static void testTrafficOvertakeSafety() {
 
     // A cautious driver reacts to brake lights before reaching the old
     // fixed-distance threshold, rather than relying on a last-second stop.
-    bot.distAlongRoad = 160.0f;
+    bot.distAlongRoad = 360.0f;
     bot.direction = 1;
     bot.kind = TK_CAR;
     bot.speed = 22.0f;
@@ -396,7 +396,7 @@ static void testTrafficOvertakeSafety() {
     blocker.active = true;
     blocker.kind = TK_CAR;
     blocker.direction = 1;
-    blocker.distAlongRoad = 186.0f;
+    blocker.distAlongRoad = 386.0f;
     blocker.speed = 9.0f;
     blocker.targetSpeed = 9.0f;
     blocker.length = 4.2f;
