@@ -563,6 +563,31 @@ static void testTrafficOvertakeSafety() {
     TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f, 1000.0f);
     check(bot.braking && bot.speed < speedBeforeBrakeReaction,
           "Cautious traffic anticipates a braking vehicle ahead and reduces speed");
+
+    // Small target-speed corrections should still illuminate brake lights on
+    // the first deceleration frame, before a large speed error accumulates.
+    bot.distAlongRoad = 100.0f;
+    bot.direction = 1;
+    bot.kind = TK_CAR;
+    bot.speed = 20.0f;
+    bot.targetSpeed = 24.0f;
+    bot.driverAggression = 0.12f;
+    bot.reactionTime = 1.35f;
+    bot.laneOff = clampf(rq.halfWidth * 0.45f, 1.8f, 3.0f);
+    bot.targetLaneOff = bot.laneOff;
+    bot.overtakeTimer = 0.0f;
+    blocker.active = true;
+    blocker.direction = 1;
+    blocker.distAlongRoad = 150.0f;
+    blocker.speed = 19.9f;
+    blocker.targetSpeed = 19.9f;
+    blocker.laneOff = bot.laneOff;
+    blocker.braking = false;
+    oncoming.active = false;
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws,
+                         1.0f / 30.0f, 1000.0f);
+    check(bot.braking && bot.speed < 20.0f,
+          "Traffic brake lights activate on the first small deceleration step");
 }
 
 static void testAudioAssetsAndMixer() {
