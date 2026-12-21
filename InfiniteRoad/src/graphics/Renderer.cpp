@@ -486,10 +486,14 @@ void Renderer::renderScene(PSPGU& gu, const TextureManager& tex, const WorldStre
         if (!seg || !seg->inUse || seg->state != SEG_ACTIVE) continue;
         // Road visibility must not use the narrow prop frustum cone: on a bend,
         // the segment center can leave the cone while the road ribbon is still visible.
-        Vec3 segCenter{0.5f * (seg->bboxMin.x + seg->bboxMax.x), 0.0f,
-                       0.5f * (seg->bboxMin.z + seg->bboxMax.z)};
+        const Vec3& cameraPos = cam.getPos();
+        const float dx = std::max(0.0f,
+            std::max(seg->bboxMin.x - cameraPos.x, cameraPos.x - seg->bboxMax.x));
+        const float dz = std::max(0.0f,
+            std::max(seg->bboxMin.z - cameraPos.z, cameraPos.z - seg->bboxMax.z));
+        const float segmentDistSq = dx * dx + dz * dz;
         const float roadFar = light.fogFar + 90.0f;
-        if (culling_.distSqXZ(segCenter) > roadFar * roadFar) continue;
+        if (segmentDistSq > roadFar * roadFar) continue;
 
         const BiomeProfile& bp = bg.get(seg->biome);
         uint32_t groundTint = shadeColor(bp.groundColor, light.ambient);
@@ -501,7 +505,7 @@ void Renderer::renderScene(PSPGU& gu, const TextureManager& tex, const WorldStre
             light.ambient
         );
 
-        int step = LODManager::roadSampleStep(culling_.distSqXZ(segCenter));
+        int step = LODManager::roadSampleStep(segmentDistSq);
 
         for (int s = 0; s < SEG_SAMPLES - 1; s += step) {
             int s2 = std::min(SEG_SAMPLES - 1, s + step);
