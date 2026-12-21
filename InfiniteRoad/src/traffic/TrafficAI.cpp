@@ -48,37 +48,70 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
             }
         }
 
-        // Player headway check for same-direction traffic behind player
-        if (car.direction > 0) {
-            float gapPlayer = playerTripDist - car.distAlongRoad;
-            if (gapPlayer > 1.0f && gapPlayer < 26.0f && std::fabs(car.pos.x - player.pos.x) < 3.4f) {
-                desiredSpeed = std::min(desiredSpeed, std::max(0.0f, player.speed - 1.5f));
-                if (gapPlayer < 13.0f) car.braking = true;
+        // Player is another moving obstacle. Use road-relative coordinates so
+        // this also works for oncoming traffic and on curved road segments.
+        RoadQueryResult playerRoad = world.queryClosest(player.pos);
+        float playerLane = playerRoad.valid ? playerRoad.signedLat : 1000.0f;
+        float playerGap = (playerTripDist - car.distAlongRoad) * static_cast<float>(car.direction);
+        float playerLaneGap = std::fabs(playerLane - car.laneOff);
+        if (playerGap > 0.0f && playerGap < 72.0f && playerLaneGap < 2.5f) {
+            float closingSpeed = car.speed + (car.direction > 0 ? -player.speed : player.speed);
+            float ttc = playerGap / std::max(1.0f, closingSpeed);
+            if (car.direction > 0) {
+                desiredSpeed = std::min(desiredSpeed, std::max(0.0f, player.speed - 1.2f));
+                if (playerGap < 16.0f || ttc < 1.8f) car.braking = true;
+            } else if (ttc < 3.8f) {
+                // Oncoming car yields speed early if the player occupies its lane.
+                desiredSpeed = std::min(desiredSpeed, std::max(5.0f, car.speed - 7.0f));
+                car.braking = true;
             }
         }
 
-        // Safe overtaking for faster same-direction vehicles if oncoming lane is clear
-        if (blockedAhead && car.direction > 0 && car.kind != TK_TRUCK && car.kind != TK_BUS) {
-            bool oncomingClear = true;
-            for (int j = 0; j < count; ++j) {
-                if (!allCars[j].active || allCars[j].direction >= 0) continue;
-                float d = allCars[j].distAlongRoad - car.distAlongRoad;
-                if (d > -10.0f && d < 95.0f) { oncomingClear = false; break; }
+        // Evaluate the passing lane every frame. A pass is cancelled immediately
+        // if an oncoming vehicle or another car enters the required safety envelope.
+        const float passLane = -baseLane * 0.82f;
+        bool passLaneClear = !rq.isBridge && !rq.isTunnel && std::fabs(rq.curvature) < 0.018f;
+        float nearestPassThreat = 1000.0f;
+        for (int j = 0; j < count; ++j) {
+            if (j == selfIdx || !allCars[j].active) continue;
+            const TrafficCar& other = allCars[j];
+            float longitudinal = (other.distAlongRoad - car.distAlongRoad) *
+                                 static_cast<float>(car.direction);
+            float lateral = std::fabs(other.laneOff - passLane);
+            if (other.direction != car.direction) {
+                float closing = car.speed + other.speed;
+                float ttc = longitudinal / std::max(1.0f, closing);
+                if (longitudinal > -12.0f && longitudinal < 115.0f && lateral < 3.0f) {
+                    passLaneClear = false;
+                    nearestPassThreat = std::min(nearestPassThreat, longitudinal);
+                }
+            } else if (longitudinal > -12.0f && longitudinal < 42.0f && lateral < 2.6f) {
+                passLaneClear = false;
+                nearestPassThreat = std::min(nearestPassThreat, longitudinal);
             }
-            if (oncomingClear && !rq.isBridge && !rq.isTunnel) {
-                car.targetLaneOff = -baseLane * 0.82f;
-                car.overtakeTimer = 2.6f;
-            } else {
-                desiredSpeed = std::min(desiredSpeed, blockingSpd);
-                car.braking = (desiredSpeed < car.speed - 1.0f);
-            }
+        }
+
+        if (car.direction > 0 && car.kind != TK_TRUCK && car.kind != TK_BUS &&
+            blockedAhead && car.overtakeTimer <= 0.0f && passLaneClear) {
+            car.overtakeTimer = 2.2f;
         }
 
         if (car.overtakeTimer > 0.0f) {
-            car.overtakeTimer -= dt;
-            if (car.overtakeTimer > 0.0f) {
-                car.targetLaneOff = -baseLane * 0.82f;
+            if (passLaneClear) {
+                car.targetLaneOff = passLane;
+                car.overtakeTimer = std::max(0.0f, car.overtakeTimer - dt);
+            } else {
+                // Abort the manoeuvre instead of staying in the oncoming lane.
+                car.overtakeTimer = 0.0f;
+                car.targetLaneOff = baseLane;
+                if (nearestPassThreat < 34.0f) {
+                    desiredSpeed = std::min(desiredSpeed, std::max(0.0f, blockingSpd));
+                    car.braking = true;
+                }
             }
+        } else if (blockedAhead && car.direction > 0) {
+            desiredSpeed = std::min(desiredSpeed, blockingSpd);
+            car.braking = (desiredSpeed < car.speed - 1.0f);
         }
 
         // Avoid blocking road events softly
