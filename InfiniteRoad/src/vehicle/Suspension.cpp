@@ -88,7 +88,21 @@ void Suspension::update(VehicleState& v, const WorldStreamer& world, float dt,
     }
 
     // Chassis vertical follow with smooth gravity settle
-    float avgGroundY = (groundedCount > 0) ? (sumGroundY / static_cast<float>(groundedCount)) : v.pos.y;
+    // If every wheel loses contact, never use the airborne chassis height as
+    // its own ground reference. That creates a self-sustaining hover state.
+    float avgGroundY = 0.0f;
+    if (groundedCount > 0) {
+        avgGroundY = sumGroundY / static_cast<float>(groundedCount);
+    } else {
+        RoadQueryResult centerRq = world.queryClosest(v.pos);
+        if (centerRq.valid) {
+            bool centerOnRoad = std::fabs(centerRq.signedLat) <= centerRq.halfWidth + 1.25f ||
+                                centerRq.isBridge || centerRq.isTunnel;
+            avgGroundY = centerOnRoad ? centerRq.roadY : centerRq.terrainY;
+        } else {
+            avgGroundY = v.pos.y - REST_LENGTH;
+        }
+    }
     float desiredY = avgGroundY + 0.06f;
     float yErr = desiredY - v.pos.y;
     float vertAccel = yErr * 34.0f - v.verticalVel * 8.2f;
