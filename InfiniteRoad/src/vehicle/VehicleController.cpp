@@ -21,8 +21,9 @@ DriveInput VehicleController::computeInput(const VehicleState& v, const WorldStr
 
     // ---------- Smooth Look-Ahead Autopilot Bot ----------
     float absSpd = std::fabs(v.speed);
-    float lookDist = clampf(16.0f + absSpd * 0.92f, 16.0f, 44.0f);
-    RoadQueryResult rqNear = world.queryAtDistance(playerTripDist + 10.0f);
+    float lookDist = clampf(24.0f + absSpd * 1.05f, 24.0f, 58.0f);
+    RoadQueryResult rqNear = world.queryAtDistance(playerTripDist + 12.0f);
+    RoadQueryResult rqMid  = world.queryAtDistance(playerTripDist + lookDist * 0.62f);
     RoadQueryResult rqFar  = world.queryAtDistance(playerTripDist + lookDist);
     RoadQueryResult rqCur  = world.queryClosest(v.pos);
 
@@ -49,7 +50,10 @@ DriveInput VehicleController::computeInput(const VehicleState& v, const WorldStr
     }
 
     // Check slower same-direction traffic ahead for smooth lane change / speed match
-    float speedLimit = 30.0f; // ~108 km/h relaxed road-trip pace
+    float speedLimit = 38.5f; // ~139 km/h on clear, predictable road
+    bool leftLaneSafe = true;
+    float nearestLeadGap = 1000.0f;
+    float leadSpeed = speedLimit;
     if (traffic && trafficCount > 0) {
         for (int i = 0; i < trafficCount; ++i) {
             const TrafficCar& tc = traffic[i];
@@ -57,25 +61,29 @@ DriveInput VehicleController::computeInput(const VehicleState& v, const WorldStr
             float dAhead = tc.distAlongRoad - playerTripDist;
             if (dAhead < 2.0f || dAhead > 60.0f) continue;
 
-            if (tc.direction > 0) {
-                if (std::fabs(tc.laneOff - desiredLane) < 2.4f) {
-                    if (dAhead < 42.0f && tc.speed < speedLimit) {
-                        // Overtake around the left side if safe
-                        desiredLane = -clampf(rqNear.halfWidth * 0.38f, 1.5f, 2.6f);
-                    }
-                    if (dAhead < 18.0f) {
-                        speedLimit = std::min(speedLimit, std::max(0.0f, tc.speed - 2.0f));
-                    }
-                }
-            } else if (desiredLane < 0.0f && dAhead < 80.0f) {
-                // Oncoming traffic in left lane: tuck smoothly back right
-                desiredLane = clampf(rqNear.halfWidth * 0.44f, 1.8f, 3.0f);
-                if (dAhead < 34.0f) speedLimit = std::min(speedLimit, 16.0f);
+            if (tc.direction < 0 && dAhead < 58.0f) {
+                leftLaneSafe = false;
+                if (dAhead < 38.0f) speedLimit = std::min(speedLimit, 17.0f);
             }
+            if (tc.direction > 0 && std::fabs(tc.laneOff - desiredLane) < 2.4f &&
+                dAhead < nearestLeadGap) {
+                nearestLeadGap = dAhead;
+                leadSpeed = tc.speed;
+            }
+            // A vehicle already occupying the passing lane blocks an unsafe overtake.
+            if (tc.direction > 0 && tc.laneOff < -0.6f && dAhead > -4.0f && dAhead < 34.0f)
+                leftLaneSafe = false;
         }
     }
 
-    smoothLaneTarget_ = lerpf(smoothLaneTarget_, desiredLane, clampf(dt * 2.8f, 0.0f, 1.0f));
+    if (nearestLeadGap < 42.0f && leadSpeed < speedLimit - 1.0f) {
+        if (leftLaneSafe) {
+            desiredLane = -clampf(rqNear.halfWidth * 0.38f, 1.5f, 2.6f);
+        } else if (nearestLeadGap < 25.0f) {
+            speedLimit = std::min(speedLimit, std::max(0.0f, leadSpeed - 1.5f));
+        }
+    }
+    smoothLaneTarget_ = lerpf(smoothLaneTarget_, desiredLane, clampf(dt * 3.6f, 0.0f, 1.0f));
 
     // Aim point combines right lane target along look-ahead Bezier sample
     Vec3 aim{
@@ -91,18 +99,37 @@ DriveInput VehicleController::computeInput(const VehicleState& v, const WorldStr
     out.steer = smoothSteer_;
 
     // Curvature-aware speed planning (slows gracefully into switchbacks, tunnels, wet curves)
-    float maxCurv = std::max(std::fabs(rqNear.curvature), std::fabs(rqFar.curvature));
-    if (rqCur.valid) maxCurv = std::max(maxCurv, std::fabs(rqCur.curvature));
+    // Plan for the tightest bend in the look-ahead window, not just a fixed
+    // curvature bucket. Braking distance lets the bot keep speed on straights
+    // while slowing before (rather than inside) a bend.
+    float maxCurv = 0.0f;
+    float curveDistance = lookDist;
+    const RoadQueryResult* samples[4] = {&rqCur, &rqNear, &rqMid, &rqFar};
+    const float distances[4] = {0.0f, 12.0f, lookDist * 0.62f, lookDist};
+    for (int i = 0; i < 4; ++i) {
+        if (samples[i]->valid && std::fabs(samples[i]->curvature) > maxCurv) {
+            maxCurv = std::fabs(samples[i]->curvature);
+            curveDistance = distances[i];
+        }
+    }
 
+    float grip = 1.0f;
+    if (rqNear.surface == SURF_SNOW) grip = 0.52f;
+    else if (rqNear.surface == SURF_GRAVEL) grip = 0.66f;
+    else if (rqNear.surface == SURF_WET_ASPHALT) grip = 0.74f;
+    else if (rqNear.surface == SURF_COBBLESTONE) grip = 0.84f;
     float targetSpd = speedLimit;
-    if (maxCurv > 0.025f) targetSpd = std::min(targetSpd, 13.5f);
-    else if (maxCurv > 0.015f) targetSpd = std::min(targetSpd, 19.0f);
-    else if (maxCurv > 0.008f) targetSpd = std::min(targetSpd, 25.0f);
+    if (maxCurv > 0.001f) {
+        float cornerSpd = std::sqrt((9.81f * grip * 0.78f) / maxCurv);
+        float brakingPlan = std::sqrt(cornerSpd * cornerSpd +
+                                      2.0f * 5.8f * std::max(0.0f, curveDistance - 5.0f));
+        targetSpd = std::min(targetSpd, brakingPlan);
+    }
 
-    if (rqNear.isTunnel || rqNear.isBridge) targetSpd = std::min(targetSpd, 24.0f);
-    if (rqNear.surface == SURF_SNOW) targetSpd = std::min(targetSpd, 19.0f);
+    if (rqNear.isTunnel || rqNear.isBridge) targetSpd = std::min(targetSpd, 29.0f);
+    if (rqNear.surface == SURF_SNOW) targetSpd = std::min(targetSpd, 23.0f);
     else if (rqNear.surface == SURF_WET_ASPHALT || rqNear.surface == SURF_GRAVEL) {
-        targetSpd = std::min(targetSpd, 23.0f);
+        targetSpd = std::min(targetSpd, 30.0f);
     }
 
     float spdErr = targetSpd - v.speed;
