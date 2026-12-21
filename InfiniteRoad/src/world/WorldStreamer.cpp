@@ -210,6 +210,18 @@ RoadQueryResult WorldStreamer::queryClosest(const Vec3& pos) const {
         const RoadSegment& seg = pool[i];
         if (!seg.inUse || seg.state == SEG_FREE || seg.state == SEG_PLANNING || seg.state == SEG_PARAMS) continue;
 
+        // Active segments have finalized bounds. If the point-to-AABB lower
+        // bound already exceeds the best road sample, skip all 12 intervals.
+        // Pending segments are intentionally scanned because their bounds
+        // are not finalized until SEG_RENDER_PREP.
+        if (seg.state == SEG_ACTIVE) {
+            const float dx = std::max(0.0f,
+                std::max(seg.bboxMin.x - pos.x, pos.x - seg.bboxMax.x));
+            const float dz = std::max(0.0f,
+                std::max(seg.bboxMin.z - pos.z, pos.z - seg.bboxMax.z));
+            if (dx * dx + dz * dz >= bestD2) continue;
+        }
+
         for (int k = 0; k < SEG_SAMPLES - 1; ++k) {
             const RoadSample& a = seg.samples[k];
             const RoadSample& b = seg.samples[k + 1];
