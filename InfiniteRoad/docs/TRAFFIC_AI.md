@@ -3,7 +3,7 @@
 ## Current behavior
 
 - Vehicles use deterministic, per-spawn target-speed variation by vehicle class, plus stable cautious/normal/assertive driver profiles. Trucks and buses bias toward more cautious following; emergency vehicles use a quicker response profile.
-- Following distance scales with speed and each driver's reaction time. A lead vehicle's braking state expands the safety envelope and triggers earlier speed reduction, rather than relying on one fixed gap. Far-field traffic retains a lightweight longitudinal following pass, so the near-field optimization does not disable collision avoidance.
+- Following distance scales with speed and each driver's reaction time. A lead vehicle's braking state expands the safety envelope and triggers earlier speed reduction, rather than relying on one fixed gap. Far-field traffic retains lightweight longitudinal following and corner-speed limits, so the near-field optimization does not disable collision avoidance. The player's road-relative lane is queried once per traffic update and shared by all vehicles, avoiding duplicate world queries.
 - Same-direction following uses longitudinal headway and speed matching.
 - Overtaking is available in both travel directions, is restricted to suitable road sections, and continuously checks the passing corridor.
 - An active pass is cancelled when oncoming or same-direction traffic enters the corridor.
@@ -26,4 +26,4 @@
 
 ## Validation status
 
-The host GitHub Actions workflow compiles and executes `tests/run_tests.cpp` on Ubuntu. The complete suite passed on commit `d585eea5e12e3d95955242c42b06630e768f347f` (run `50903323659`), including far-field braking, oriented-box collision/damage, vertical deck separation, road continuity/diversity, autopilot, grip, traffic, and audio checks. The separate PSP workflow compiles the game and packages `EBOOT.PBP`; a successful build is not a runtime test on physical PSP hardware or an emulator.
+The host GitHub Actions workflow compiles and executes `tests/run_tests.cpp` on Ubuntu. The complete suite passed on commit `bce36d1e994464c9cfec192d13950d2af5852b53` (run `50903534106`), including far-field braking, player-lane avoidance, oriented-box collision/damage, vertical deck separation, road continuity/diversity, autopilot, grip, traffic, and audio checks. The separate PSP workflow compiles the game and packages `EBOOT.PBP`; a successful build is not a runtime test on physical PSP hardware or an emulator.
