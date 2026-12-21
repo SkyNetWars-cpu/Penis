@@ -46,3 +46,24 @@ This checkpoint records implemented behavior separately from unverified runtime 
 - The later cruise/engine tuning commits are awaiting their PSP CI result.
 - CI builds the PSP executable; it does not run the host simulation test suite or validate handling in PPSSPP.
 - Runtime driving, overtaking edge cases, braking points, and maximum-speed behavior still require in-game verification.
+
+
+## Traffic AI safety pass (2026-12-21)
+
+- Traffic now evaluates the passing lane continuously while an overtake is active, including oncoming vehicles and same-direction vehicles already occupying that lane.
+- An active pass is cancelled immediately when its safety envelope becomes occupied; the vehicle returns its target to its own lane and brakes when the threat is close.
+- A vehicle remains in the passing lane until it has cleared the slower vehicle, then waits briefly before returning, rather than returning after a fixed timer regardless of progress.
+- Player interaction now uses road-relative lateral position and time-to-collision. Same-direction traffic matches player speed when following closely; oncoming traffic yields speed when the player occupies its lane.
+- Added regression coverage in `tests/run_tests.cpp` for initiating a pass with a clear lane and aborting it when oncoming traffic appears.
+
+### Code checkpoints
+
+- Continuous pass-lane safety checks and player TTC response: `699f6a6b8615231d5fa59e8d4dd56ae2955d99dc`.
+- Hold passing lane until clear and return with a short delay: `5f85353df314539729235b09af762e6778a1d8ab`.
+- Overtake regression test: `28499e93a8f81948a9dd0860d115f5975f178841`.
+
+### Validation
+
+- PSP CI passed for the first traffic safety implementation (run 50900270134).
+- Follow-up traffic lane-return and test commits are queued/running; the PSP workflow compiles the game but does not compile `tests/run_tests.cpp`.
+- The new regression test is added but is not yet host-executed. PPSSPP/PSP runtime behavior remains unverified.
