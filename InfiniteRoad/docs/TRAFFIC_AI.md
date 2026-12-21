@@ -2,7 +2,8 @@
 
 ## Current behavior
 
-- Vehicles use deterministic, per-spawn target-speed variation by vehicle class.
+- Vehicles use deterministic, per-spawn target-speed variation by vehicle class, plus stable cautious/normal/assertive driver profiles. Trucks and buses bias toward more cautious following; emergency vehicles use a quicker response profile.
+- Following distance scales with speed and each driver's reaction time. A lead vehicle's braking state expands the safety envelope and triggers earlier speed reduction, rather than relying on one fixed gap.
 - Same-direction following uses longitudinal headway and speed matching.
 - Overtaking is available in both travel directions, is restricted to suitable road sections, and continuously checks the passing corridor.
 - An active pass is cancelled when oncoming or same-direction traffic enters the corridor.
@@ -17,7 +18,8 @@
 - pass cancellation when an oncoming vehicle enters the passing lane;
 - mirrored pass initiation for traffic travelling in the reverse direction;
 - shoulder yielding and deceleration for an emergency vehicle approaching from behind;
-- emergency yielding while the regular far-field AI shortcut is active.
+- emergency yielding while the regular far-field AI shortcut is active;
+- cautious-driver reaction to a lead vehicle braking.
 
 ## Validation status
 
