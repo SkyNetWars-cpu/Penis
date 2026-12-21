@@ -90,7 +90,7 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
             }
         }
 
-        if (car.direction > 0 && car.kind != TK_TRUCK && car.kind != TK_BUS &&
+        if (car.kind != TK_TRUCK && car.kind != TK_BUS &&
             blockedAhead && car.overtakeTimer <= 0.0f && passLaneClear) {
             car.overtakeTimer = 2.2f;
         }
@@ -114,7 +114,7 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
                     car.braking = true;
                 }
             }
-        } else if (blockedAhead && car.direction > 0) {
+        } else if (blockedAhead) {
             desiredSpeed = std::min(desiredSpeed, blockingSpd);
             car.braking = (desiredSpeed < car.speed - 1.0f);
         }
