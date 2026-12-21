@@ -37,6 +37,7 @@ jobs:
 
   build-voice:
     runs-on: ubuntu-latest
+    continue-on-error: true
 
     steps:
       - name: Checkout repository
@@ -47,26 +48,34 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install edge-tts and ffmpeg
+      - name: Restore cached voice WAVs
+        uses: actions/cache@v4
+        with:
+          path: psp/voice
+          key: psp-voice-${{ hashFiles('psp/tools/generate_tts_wavs.py') }}
+
+      - name: Install TTS tools and ffmpeg
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
-          pip install --quiet edge-tts
+          pip install --quiet edge-tts gTTS
 
-      - name: Generate neural Russian voice WAV pack
+      - name: Generate Russian voice WAV pack (best-effort, Edge TTS + gTTS fallback)
         run: |
-          python3 psp/tools/generate_tts_wavs.py
-          ls -lh psp/voice/ | head -n 20
-          echo "Total voice clips: $(ls -1 psp/voice/*.wav | wc -l)"
+          mkdir -p psp/voice
+          python3 psp/tools/generate_tts_wavs.py --best-effort
+          echo "Total voice clips: $(find psp/voice -name '*.wav' | wc -l)"
 
       - name: Upload voice pack
         uses: actions/upload-artifact@v4
         with:
           name: psp-voice-part
           path: psp/voice/
+          if-no-files-found: ignore
 
   package:
     needs: [ build-psp, build-voice ]
+    if: always() && needs.build-psp.result == 'success'
     runs-on: ubuntu-latest
 
     steps:
@@ -76,7 +85,8 @@ jobs:
           name: psp-eboot-part
           path: package
 
-      - name: Download neural Russian voice pack
+      - name: Download Russian voice pack (if available)
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: psp-voice-part
@@ -86,8 +96,8 @@ jobs:
         run: |
           echo "Ready for ms0:/PSP/GAME/AutonomousCity/"
           ls -la package/
-          echo "audio files: $(ls -1 package/audio/*.wav | wc -l)"
-          echo "voice files: $(ls -1 package/voice/*.wav | wc -l)"
+          echo "audio files: $(find package/audio -name '*.wav' | wc -l)"
+          echo "voice files: $(find package/voice -name '*.wav' 2>/dev/null | wc -l)"
 
       - name: Upload ready-to-copy AutonomousCity PSP package
         uses: actions/upload-artifact@v4

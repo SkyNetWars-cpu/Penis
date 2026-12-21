@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """
-Pre-renders studio neural Russian TTS voice clips (WAV 22050Hz mono 16-bit PCM)
+Pre-renders normalized Russian voice clips (WAV 22050Hz mono 16-bit PCM)
 for AUTONOMOUS CITY: STREET LIFE on Sony PSP.
 
-Automatically executed in GitHub Actions (.github/workflows/build-psp.yml).
-Drop the generated `voice/` folder next to `EBOOT.PBP` (`ms0:/PSP/GAME/AutonomousCity/voice/`).
+Primary provider: edge-tts (ru-RU-SvetlanaNeural / ru-RU-DmitryNeural)
+Fallback provider: gTTS (Russian) if Edge TTS closes connection (e.g. WS 1006)
+Resumable: skips valid existing WAV files.
 
-Requires:
-  pip install edge-tts
-  ffmpeg in PATH
+Usage:
+  python3 psp/tools/generate_tts_wavs.py [--best-effort]
 """
+import argparse
 import asyncio
 import os
 import subprocess
@@ -60,52 +61,100 @@ LINES = {
 }
 
 
-async def generate_one(sem, edge_tts, out_dir, clip_id, voice, text):
+def convert_to_psp_wav(mp3_path: str, wav_path: str) -> None:
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-i", mp3_path,
+            "-af", "loudnorm=I=-16:TP=-1.5:LRA=9",
+            "-ar", "22050", "-ac", "1", "-c:a", "pcm_s16le",
+            wav_path,
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def try_gtts(text: str, mp3_path: str, wav_path: str) -> bool:
+    try:
+        from gtts import gTTS
+        gTTS(text=text, lang="ru").save(mp3_path)
+        convert_to_psp_wav(mp3_path, wav_path)
+        return os.path.exists(wav_path) and os.path.getsize(wav_path) > 1000
+    except Exception as e:
+        print(f"  [gTTS fallback error] {e}")
+        return False
+
+
+async def generate_one(edge_tts, out_dir: str, clip_id: str, voice: str, text: str) -> bool:
     mp3 = os.path.join(out_dir, f"{clip_id}.mp3")
     wav = os.path.join(out_dir, f"{clip_id}.wav")
-    async with sem:
-        last_err = None
-        for attempt in range(1, 4):
+
+    # Skip valid cached clips so retries/CI cache resume cleanly
+    if os.path.exists(wav) and os.path.getsize(wav) > 1000:
+        print(f"[SKIP] {clip_id}.wav (cached)")
+        return True
+
+    # 1. Try Edge TTS sequentially with exponential backoff (avoids WS 1006 burst throttling)
+    if edge_tts is not None:
+        delays = [1.5, 3.0, 5.0, 8.0]
+        for attempt, delay in enumerate(delays, start=1):
             try:
                 comm = edge_tts.Communicate(text, voice)
                 await comm.save(mp3)
-                # Normalize volume slightly and convert to clean 22050Hz mono PCM16 WAV for PSP
-                subprocess.run(
-                    [
-                        "ffmpeg", "-y", "-i", mp3,
-                        "-af", "loudnorm=I=-16:TP=-1.5:LRA=9",
-                        "-ar", "22050", "-ac", "1", "-c:a", "pcm_s16le", wav
-                    ],
-                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
+                if os.path.exists(mp3) and os.path.getsize(mp3) > 500:
+                    convert_to_psp_wav(mp3, wav)
+                    print(f"[OK edge-tts] {clip_id}.wav")
+                    return True
+            except Exception as e:
+                print(f"  [edge-tts retry {attempt}/{len(delays)}] {clip_id}: {e}")
+            finally:
                 if os.path.exists(mp3):
                     os.remove(mp3)
-                print(f"[OK] {clip_id}.wav")
-                return
-            except Exception as e:
-                last_err = e
-                await asyncio.sleep(1.2 * attempt)
+            await asyncio.sleep(delay)
+
+    # 2. Secondary fallback: gTTS Russian if Edge TTS blocked/dropped (WS 1006)
+    try:
+        if try_gtts(text, mp3, wav):
+            print(f"[OK gTTS] {clip_id}.wav")
+            return True
+    finally:
         if os.path.exists(mp3):
             os.remove(mp3)
-        raise RuntimeError(f"Failed to generate {clip_id}: {last_err}")
+
+    print(f"[WARN] Failed to synthesize {clip_id}.wav")
+    return False
 
 
-async def main():
+async def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--best-effort", action="store_true", help="Do not fail exit code if some clips fail")
+    args = parser.parse_args()
+
     try:
         import edge_tts
     except ImportError:
-        print("Install edge-tts first: pip install edge-tts")
-        sys.exit(1)
+        edge_tts = None
+        print("[WARN] edge-tts not installed; trying gTTS fallback only")
 
     out_dir = os.path.join(os.path.dirname(__file__), "..", "voice")
     os.makedirs(out_dir, exist_ok=True)
-    sem = asyncio.Semaphore(4)
-    tasks = [
-        generate_one(sem, edge_tts, out_dir, clip_id, voice, text)
-        for clip_id, (voice, text) in LINES.items()
-    ]
-    await asyncio.gather(*tasks)
-    print(f"Done! {len(LINES)} normalized neural WAV clips written to {out_dir}")
+
+    ok_count = 0
+    failed = []
+    # Sequential + polite spacing prevents Microsoft Edge TTS WS 1006 rate-limit disconnects
+    for clip_id, (voice, text) in LINES.items():
+        if await generate_one(edge_tts, out_dir, clip_id, voice, text):
+            ok_count += 1
+        else:
+            failed.append(clip_id)
+        await asyncio.sleep(0.55)
+
+    print(f"Summary: {ok_count}/{len(LINES)} WAV clips ready in {out_dir}")
+    if failed:
+        print(f"Missing clips ({len(failed)}): {', '.join(failed)}")
+        if not args.best_effort:
+            sys.exit(1)
 
 
 if __name__ == "__main__":
