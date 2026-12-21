@@ -507,7 +507,7 @@ void Renderer::renderScene(PSPGU& gu, const TextureManager& tex, const WorldStre
             emitQuadTCV(g_terrainBuf, g_terrainN, CAP_TERRAIN, aSR, aTR, bTR, bSR, 0, v0 * 0.5f, 3.0f, v1 * 0.5f, groundTint);
 
             // Water plane under bridges or coastal/lakeside/river biomes
-            if (seg->isBridge || bp.hasWater) {
+            if (seg->isBridge) {
                 float wy = seg->isBridge ? (a.pos.y - 4.8f) : (std::min(a.leftTerrainY, a.rightTerrainY) - 0.6f);
                 uint32_t wCol = shadeColor(abgr(44, 108, 162, 205), light.ambient);
                 emitQuadCV(g_solidBuf, g_solidN, CAP_SOLID,
