@@ -323,9 +323,16 @@ void Renderer::emitVehicle(const VehicleState& v, float ambient) {
         // moves the wheel toward the chassis while the sprung body reacts above.
         float wy = 0.34f + (v.wheels[i].compression - 0.35f) * 0.30f;
         Vec3 wp = pt(wx[i], wy, wz[i]);
+        // Keep a contacting tire exactly on its sampled surface. The chassis
+        // is free to move independently, so wheel contact remains readable
+        // while the suspension compresses and the body pitches/rolls.
+        if (v.wheels[i].grounded) wp.y = v.wheels[i].groundY + 0.34f;
+        Vec3 mount = pt(wx[i], 0.57f, wz[i]);
+        float strutLen = clampf(std::fabs(mount.y - wp.y) * 0.5f, 0.07f, 0.30f);
+        float strutY = 0.5f * (mount.y + wp.y);
         uint32_t strutCol = shadeColor(abgr(132, 142, 154), std::max(0.55f, ambient));
-        emitBoxCV(g_solidBuf, g_solidN, CAP_SOLID, pt(wx[i], 0.57f, wz[i]),
-                  0.055f, 0.19f, 0.055f, v.heading, v.pitch, v.roll, strutCol);
+        emitBoxCV(g_solidBuf, g_solidN, CAP_SOLID, {mount.x, strutY, mount.z},
+                  0.055f, strutLen, 0.055f, v.heading, 0.0f, 0.0f, strutCol);
         emitBoxCV(g_solidBuf, g_solidN, CAP_SOLID, wp, 0.18f, 0.33f, 0.33f, wYaw, v.wheels[i].spinAngle, 0.0f, wheelCol);
     }
 
