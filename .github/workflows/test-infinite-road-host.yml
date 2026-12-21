@@ -1,0 +1,42 @@
+name: Infinite Road host regression tests
+
+on:
+  push:
+    paths:
+      - 'InfiniteRoad/src/**'
+      - 'InfiniteRoad/tests/**'
+      - 'InfiniteRoad/assets/audio/**'
+      - '.github/workflows/test-infinite-road-host.yml'
+  pull_request:
+    paths:
+      - 'InfiniteRoad/src/**'
+      - 'InfiniteRoad/tests/**'
+      - 'InfiniteRoad/assets/audio/**'
+      - '.github/workflows/test-infinite-road-host.yml'
+  workflow_dispatch:
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build host regression executable
+        working-directory: InfiniteRoad
+        run: |
+          mkdir -p build
+          g++ -std=c++17 -O2 -Wall -Wextra -Isrc \
+            tests/run_tests.cpp \
+            src/core/MemoryManager.cpp src/core/PerformanceMonitor.cpp \
+            src/world/*.cpp \
+            src/vehicle/*.cpp \
+            src/traffic/*.cpp \
+            src/environment/*.cpp \
+            src/graphics/Culling.cpp src/graphics/LODManager.cpp src/graphics/Camera.cpp \
+            src/audio/AudioLoader.cpp src/audio/AudioMixer.cpp \
+            -o build/host-tests
+
+      - name: Run regression tests
+        working-directory: InfiniteRoad
+        run: ./build/host-tests
