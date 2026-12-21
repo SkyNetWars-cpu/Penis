@@ -24,6 +24,26 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
     car.braking = false;
     bool yieldingToEmergency = false;
 
+    // Emergency response remains active even for distant traffic, where the
+    // cheaper far-field AI otherwise skips ordinary headway and passing logic.
+    for (int j = 0; j < count; ++j) {
+        if (j == selfIdx || !allCars[j].active) continue;
+        const TrafficCar& other = allCars[j];
+        if (!other.siren || other.kind != TK_EMERGENCY) continue;
+
+        const float longitudinal = (other.distAlongRoad - car.distAlongRoad) *
+                                   static_cast<float>(car.direction);
+        const float lateral = std::fabs(other.laneOff - car.laneOff);
+        const bool sameDirectionApproach = other.direction == car.direction &&
+                                            longitudinal < -2.0f && longitudinal > -58.0f;
+        const bool oncomingApproach = other.direction != car.direction &&
+                                      longitudinal > -8.0f && longitudinal < 48.0f;
+        if ((sameDirectionApproach || oncomingApproach) && lateral < 4.8f) {
+            yieldingToEmergency = true;
+            break;
+        }
+    }
+
     if (!farMode) {
         // Curvature slowdown
         if (std::fabs(rq.curvature) > 0.020f) desiredSpeed = std::min(desiredSpeed, 11.5f);
@@ -117,27 +137,6 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
         } else if (blockedAhead) {
             desiredSpeed = std::min(desiredSpeed, blockingSpd);
             car.braking = (desiredSpeed < car.speed - 1.0f);
-        }
-
-        // Give active emergency vehicles a predictable corridor. A vehicle
-        // yields toward the outer shoulder of its own direction (never across
-        // the centre line), while reducing speed to let the emergency vehicle pass.
-        for (int j = 0; j < count; ++j) {
-            if (j == selfIdx || !allCars[j].active) continue;
-            const TrafficCar& other = allCars[j];
-            if (!other.siren || other.kind != TK_EMERGENCY) continue;
-
-            const float longitudinal = (other.distAlongRoad - car.distAlongRoad) *
-                                       static_cast<float>(car.direction);
-            const float lateral = std::fabs(other.laneOff - car.laneOff);
-            const bool sameDirectionApproach = other.direction == car.direction &&
-                                                longitudinal < -2.0f && longitudinal > -58.0f;
-            const bool oncomingApproach = other.direction != car.direction &&
-                                          longitudinal > -8.0f && longitudinal < 48.0f;
-            if ((sameDirectionApproach || oncomingApproach) && lateral < 4.8f) {
-                yieldingToEmergency = true;
-                break;
-            }
         }
 
         // Avoid blocking road events softly
