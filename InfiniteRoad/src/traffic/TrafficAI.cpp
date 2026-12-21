@@ -118,6 +118,28 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
             car.braking = (desiredSpeed < car.speed - 1.0f);
         }
 
+        // Give active emergency vehicles a predictable corridor. A vehicle
+        // yields toward the outer shoulder of its own direction (never across
+        // the centre line), while reducing speed to let the emergency vehicle pass.
+        bool yieldingToEmergency = false;
+        for (int j = 0; j < count; ++j) {
+            if (j == selfIdx || !allCars[j].active) continue;
+            const TrafficCar& other = allCars[j];
+            if (!other.siren || other.kind != TK_EMERGENCY) continue;
+
+            const float longitudinal = (other.distAlongRoad - car.distAlongRoad) *
+                                       static_cast<float>(car.direction);
+            const float lateral = std::fabs(other.laneOff - car.laneOff);
+            const bool sameDirectionApproach = other.direction == car.direction &&
+                                                longitudinal < -2.0f && longitudinal > -58.0f;
+            const bool oncomingApproach = other.direction != car.direction &&
+                                          longitudinal > -8.0f && longitudinal < 48.0f;
+            if ((sameDirectionApproach || oncomingApproach) && lateral < 4.8f) {
+                yieldingToEmergency = true;
+                break;
+            }
+        }
+
         // Avoid blocking road events softly
         for (int i = 0; i < world.getPoolSize(); ++i) {
             const RoadSegment* seg = world.getSegment(i);
@@ -129,6 +151,16 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
                 car.targetLaneOff = (seg->event.laneOff >= 0.0f) ? -std::fabs(baseLane) * 0.85f : std::fabs(baseLane) * 0.85f;
             }
         }
+    }
+
+    if (yieldingToEmergency) {
+        const float shoulderOffset = std::min(rq.halfWidth * 0.72f, 3.8f) *
+                                     static_cast<float>(car.direction);
+        car.targetLaneOff = shoulderOffset;
+        desiredSpeed = std::min(desiredSpeed, car.targetSpeed * 0.62f);
+        car.braking = car.speed > desiredSpeed + 0.8f;
+        // Cancel a pass rather than weaving while an emergency vehicle approaches.
+        car.overtakeTimer = 0.0f;
     }
 
     float accel = (desiredSpeed > car.speed) ? 5.2f : 8.4f;
