@@ -24,4 +24,4 @@
 
 ## Validation status
 
-The PSP GitHub Actions workflow compiles the game and packages `EBOOT.PBP`. It does not compile or execute `tests/run_tests.cpp`; the regression cases are source-level additions until a host test harness is wired to PSP-independent audio and platform abstractions. A successful PSP build is not a runtime test on physical PSP hardware or an emulator.
+The host GitHub Actions workflow compiles and executes `tests/run_tests.cpp` on Ubuntu. The complete suite passed on commit `6f2656b7a83d8802edd2f4c579b88caa7226f949` (run `50903134747`), including the far-field braking regression, road continuity/diversity, autopilot, grip, traffic, and audio checks. The separate PSP workflow compiles the game and packages `EBOOT.PBP`; a successful build is not a runtime test on physical PSP hardware or an emulator.
