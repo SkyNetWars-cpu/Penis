@@ -339,6 +339,8 @@ struct TrafficCar {
     bool siren;
     float sirenPhase;
     float overtakeTimer;
+    float driverAggression;  // 0 = cautious, 1 = assertive; stable per vehicle
+    float reactionTime;     // Following-distance response time in seconds
 };
 
 struct Particle {
