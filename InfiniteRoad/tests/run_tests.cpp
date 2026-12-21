@@ -435,7 +435,7 @@ static void testTrafficOvertakeSafety() {
     RoadQueryResult playerRq = ws.queryAtDistance(5.0f);
     player.pos = playerRq.valid ? playerRq.roadCenter : Vec3{1000.0f, 0.0f, 1000.0f};
 
-    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f, 1000.0f);
     check(bot.overtakeTimer > 0.0f && bot.targetLaneOff < 0.0f,
           "Traffic AI starts a pass when the passing lane is clear");
 
@@ -449,7 +449,7 @@ static void testTrafficOvertakeSafety() {
     oncoming.length = 4.2f;
     oncoming.laneOff = bot.targetLaneOff;
 
-    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f, 1000.0f);
     check(bot.overtakeTimer <= 0.0f && bot.targetLaneOff > 0.0f,
           "Traffic AI aborts an active pass when oncoming traffic enters the passing lane");
 
@@ -472,7 +472,7 @@ static void testTrafficOvertakeSafety() {
     oncoming.laneOff = bot.laneOff;
     oncoming.speed = 29.0f;
     oncoming.targetSpeed = 29.0f;
-    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f, 1000.0f);
     check(bot.targetLaneOff > bot.laneOff && bot.targetLaneOff > 0.0f,
           "Traffic yields toward its own shoulder for an emergency vehicle approaching from behind");
     check(bot.speed < 20.0f || bot.braking,
@@ -497,7 +497,7 @@ static void testTrafficOvertakeSafety() {
     blocker.length = 4.2f;
     blocker.laneOff = bot.laneOff;
     oncoming.active = false;
-    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f, 1000.0f);
     check(bot.overtakeTimer > 0.0f && bot.targetLaneOff > 0.0f,
           "Reverse-direction traffic can initiate a safe mirrored pass");
 
@@ -520,7 +520,7 @@ static void testTrafficOvertakeSafety() {
     oncoming.laneOff = bot.laneOff;
     oncoming.speed = 29.0f;
     oncoming.targetSpeed = 29.0f;
-    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f, 1000.0f);
     check(bot.targetLaneOff > bot.laneOff && bot.targetLaneOff > 0.0f,
           "Far-field traffic still yields to nearby emergency vehicles");
 
@@ -533,7 +533,7 @@ static void testTrafficOvertakeSafety() {
     oncoming.direction = -1;
     oncoming.distAlongRoad = 290.0f;
     oncoming.laneOff = -bot.laneOff;
-    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f, 1000.0f);
     check(bot.targetLaneOff > bot.laneOff && bot.targetLaneOff > 0.0f,
           "Traffic yields to an approaching emergency vehicle in the opposite lane");
 
@@ -560,7 +560,7 @@ static void testTrafficOvertakeSafety() {
     blocker.braking = true;
     oncoming.active = false;
     const float speedBeforeBrakeReaction = bot.speed;
-    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f, 1000.0f);
     check(bot.braking && bot.speed < speedBeforeBrakeReaction,
           "Cautious traffic anticipates a braking vehicle ahead and reduces speed");
 }
