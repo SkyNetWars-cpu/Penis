@@ -5,7 +5,7 @@ namespace ir {
 
 void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int count,
                           const VehicleState& player, float playerTripDist,
-                          const WorldStreamer& world, float dt) {
+                          const WorldStreamer& world, float dt, float playerLane) {
     if (!car.active) return;
 
     float relToPlayer = car.distAlongRoad - playerTripDist;
@@ -108,8 +108,6 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
 
         // Player is another moving obstacle. Use road-relative coordinates so
         // this also works for oncoming traffic and on curved road segments.
-        RoadQueryResult playerRoad = world.queryClosest(player.pos);
-        float playerLane = playerRoad.valid ? playerRoad.signedLat : 1000.0f;
         float playerGap = (playerTripDist - car.distAlongRoad) * static_cast<float>(car.direction);
         float playerLaneGap = std::fabs(playerLane - car.laneOff);
         if (playerGap > 0.0f && playerGap < 72.0f && playerLaneGap < 2.5f) {
