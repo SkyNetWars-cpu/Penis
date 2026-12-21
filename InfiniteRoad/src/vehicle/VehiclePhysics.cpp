@@ -5,7 +5,7 @@ namespace ir {
 
 static constexpr float MAX_SPEED_MPS   = 44.0f; // ~158 km/h comfortable road-trip top speed
 static constexpr float MAX_REV_MPS     = -9.5f;
-static constexpr float ENGINE_ACCEL    = 11.2f;
+static constexpr float ENGINE_ACCEL    = 12.2f;
 static constexpr float BRAKE_DECEL     = 22.5f;
 static constexpr float AERO_DRAG       = 0.0029f;
 static constexpr float ROLLING_DRAG    = 0.42f;
@@ -89,7 +89,7 @@ void VehiclePhysics::step(VehicleState& v, const DriveInput& in, const WorldStre
 
     // Longitudinal acceleration, aerodynamic drag, rolling & off-road resistance, slope gravity
     float prevSpeed = v.speed;
-    float driveForce = v.throttle * ENGINE_ACCEL * (1.0f - 0.58f * clampf(absSpd / MAX_SPEED_MPS, 0.0f, 1.0f));
+    float driveForce = v.throttle * ENGINE_ACCEL * (1.0f - 0.45f * clampf(absSpd / MAX_SPEED_MPS, 0.0f, 1.0f));
     float slopeSin = rq.valid ? clampf(rq.tangent.y, -0.35f, 0.35f) : 0.0f;
     float accel = driveForce - slopeSin * 6.8f;
 
