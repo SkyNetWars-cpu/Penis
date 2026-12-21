@@ -153,6 +153,25 @@ static void testClosestRoadQueries() {
         }
     }
     check(checked >= 8, "Closest-road pruning is exercised across multiple segments");
+
+    const RoadQueryResult beforeShift = ws.queryAtDistance(120.0f);
+    if (beforeShift.valid) {
+        Vec3 shiftedPoint{
+            beforeShift.roadCenter.x + beforeShift.right.x * 1.7f,
+            beforeShift.roadY + 0.06f,
+            beforeShift.roadCenter.z + beforeShift.right.z * 1.7f
+        };
+        ws.shiftOrigin(300.0f, -500.0f);
+        shiftedPoint.x -= 300.0f;
+        shiftedPoint.z += 500.0f;
+        const RoadQueryResult afterShift = ws.queryClosest(shiftedPoint);
+        check(afterShift.valid &&
+              std::fabs(afterShift.signedLat - 1.7f) < 0.25f &&
+              std::fabs(afterShift.distAlongTrip - 120.0f) < 2.0f,
+              "Closest-road AABB pruning remains correct after floating-origin shifts");
+    } else {
+        check(false, "Floating-origin query regression has a valid road sample");
+    }
 }
 
 static void testSeedDeterminism() {
