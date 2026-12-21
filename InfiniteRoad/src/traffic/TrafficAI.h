@@ -9,7 +9,7 @@ public:
     static void updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int count,
                           const VehicleState& player, float playerTripDist,
                           const WorldStreamer& world, float dt,
-                          float playerLane = 1000.0f);
+                          float playerLane);
 };
 
 } // namespace ir
