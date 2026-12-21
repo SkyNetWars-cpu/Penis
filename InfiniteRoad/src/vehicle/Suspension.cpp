@@ -103,7 +103,17 @@ void Suspension::update(VehicleState& v, const WorldStreamer& world, float dt,
             avgGroundY = v.pos.y - REST_LENGTH;
         }
     }
-    float desiredY = avgGroundY + 0.06f;
+    float avgCompression = 0.35f;
+    if (groundedCount > 0) {
+        float compSum = 0.0f;
+        for (int i = 0; i < 4; ++i) compSum += v.wheels[i].compression;
+        avgCompression = compSum * 0.25f;
+    }
+    // A more compressed spring supports the chassis upward; this closes the
+    // feedback loop between wheel travel and body ride height instead of
+    // letting the body hover at a fixed offset above the road.
+    float desiredY = avgGroundY + 0.06f +
+                     (avgCompression - 0.35f) * REST_LENGTH * 0.42f;
     float yErr = desiredY - v.pos.y;
     float vertAccel = yErr * 34.0f - v.verticalVel * 8.2f;
     v.verticalVel += vertAccel * dt;
@@ -124,7 +134,7 @@ void Suspension::update(VehicleState& v, const WorldStreamer& world, float dt,
     float rightComp = 0.5f * (v.wheels[1].compression + v.wheels[3].compression);
 
     float latAccel = v.speed * v.angularVel;
-    float targetPitch = clampf((rearComp - frontComp) * 0.10f - v.accel * 0.0085f, -0.10f, 0.10f);
+    float targetPitch = clampf((frontComp - rearComp) * 0.10f - v.accel * 0.0085f, -0.10f, 0.10f);
     float targetRoll  = clampf((leftComp - rightComp) * 0.10f + latAccel * 0.0065f, -0.11f, 0.11f);
 
     float blend = clampf(dt * 9.0f, 0.0f, 1.0f);
