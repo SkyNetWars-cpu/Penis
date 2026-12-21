@@ -50,7 +50,7 @@ DriveInput VehicleController::computeInput(const VehicleState& v, const WorldStr
     }
 
     // Check slower same-direction traffic ahead for smooth lane change / speed match
-    float speedLimit = 38.5f; // ~139 km/h on clear, predictable road
+    float speedLimit = 41.5f; // ~149 km/h on clear, predictable road
     bool leftLaneSafe = true;
     float nearestLeadGap = 1000.0f;
     float nearestOncomingGap = 1000.0f;
