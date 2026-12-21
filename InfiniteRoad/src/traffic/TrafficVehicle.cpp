@@ -13,6 +13,15 @@ void TrafficVehicle::configure(TrafficCar& car, uint16_t id, TrafficKind kind,
     car.siren = false;
     car.sirenPhase = rng.range(0.0f, TWO_PI_F);
     car.overtakeTimer = 0.0f;
+    car.driverAggression = rng.range(0.15f, 0.95f);
+    car.reactionTime = rng.range(0.70f, 1.35f);
+    if (kind == TK_TRUCK || kind == TK_BUS) {
+        car.driverAggression *= 0.72f;
+        car.reactionTime = std::max(car.reactionTime, 1.05f);
+    } else if (kind == TK_EMERGENCY) {
+        car.driverAggression = 0.90f;
+        car.reactionTime = 0.65f;
+    }
 
     static const uint32_t carColors[] = {
         abgr(198, 52, 48),   // crimson
