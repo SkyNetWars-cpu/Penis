@@ -45,9 +45,6 @@ struct RotationBasis {
     }
 };
 
-static inline Vec3 rotLocal(const Vec3& p, float yaw, float pitch, float roll) {
-    return RotationBasis(yaw, pitch, roll).apply(p);
-}
 
 void Renderer::init() {
     g_animSec = 0.0f;
