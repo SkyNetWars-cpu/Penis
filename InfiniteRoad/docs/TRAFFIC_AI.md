@@ -26,4 +26,4 @@
 
 ## Validation status
 
-The host GitHub Actions workflow compiles and executes `tests/run_tests.cpp` on Ubuntu. The complete suite passed on commit `bce36d1e994464c9cfec192d13950d2af5852b53` (run `50903534106`), including far-field braking, player-lane avoidance, oriented-box collision/damage, vertical deck separation, road continuity/diversity, autopilot, grip, traffic, and audio checks. The separate PSP workflow compiles the game and packages `EBOOT.PBP`; a successful build is not a runtime test on physical PSP hardware or an emulator.
+The host GitHub Actions workflow compiles and executes `tests/run_tests.cpp` on Ubuntu. The complete suite passed on commit `0235210a9cd71d363c22a2e114dc17de36efb225` (run `50904235227`), including closest-road AABB projection before/after origin shifts, far-field braking, player-lane avoidance, oriented-box collision/damage, vertical deck separation, road continuity/diversity, autopilot, grip, traffic, and audio checks. The separate PSP workflow compiles the game and packages `EBOOT.PBP`; a successful build is not a runtime test on physical PSP hardware or an emulator.
