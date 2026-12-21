@@ -67,3 +67,22 @@ This checkpoint records implemented behavior separately from unverified runtime 
 - PSP CI passed for the first traffic safety implementation (run 50900270134).
 - Follow-up traffic lane-return and test commits are queued/running; the PSP workflow compiles the game but does not compile `tests/run_tests.cpp`.
 - The new regression test is added but is not yet host-executed. PPSSPP/PSP runtime behavior remains unverified.
+
+
+## Vehicle-to-traffic collision response (2026-12-21)
+
+- Replaced world-axis overlap checks with a four-axis oriented-box SAT test using both vehicle headings and dimensions. This reduces false collisions when cars are angled relative to the world axes on bends.
+- Collision resolution now separates along the minimum-penetration axis and applies an impulse only when relative velocity is closing along the contact normal.
+- Player speed is reduced from the collision impulse; damage is rate-limited with a 0.55-second cooldown to avoid adding damage every rendered frame while two boxes remain overlapped.
+- Horn cooldown remains independent from collision-damage cooldown.
+
+### Code checkpoints
+
+- OBB collision and contact-normal impulse: `a6f83945bac7ec717c19c6b9293818077311a516`.
+- Collision cooldown state and reset: `ce2a1966f88ce7bfca6e4ae1e6035374a30ada83`, `7d12cb60c9f2364905e5f26917272b7fcb1155bc`.
+
+### Validation
+
+- The previous traffic overtake regression-test commit compiled through PSP CI (run 50900395996); the PSP workflow does not compile or execute the host test source.
+- Collision-response commits are queued for PSP CI at the time of this checkpoint.
+- OBB collision behavior and impact tuning still need PPSSPP/PSP runtime verification.
