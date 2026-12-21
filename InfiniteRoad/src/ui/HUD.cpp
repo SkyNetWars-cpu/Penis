@@ -67,8 +67,8 @@ void HUD::drawText(const TextureManager& tex, float x, float y, float scale,
 void HUD::render(PSPGU& gu, const TextureManager& tex,
                  const VehicleState& v, float totalTripMeters,
                  float hour, const char* biomeNameRu, const char* weatherNameRu,
-                 const char* camModeRu, bool autopilot, const PerfStats& perf,
-                 const char* eventBannerRu) const {
+                 const char* camModeRu, bool autopilot, float surfaceGrip, float signedLat,
+                 const PerfStats& perf, const char* eventBannerRu) const {
     gu.begin2D();
 
     char buf[96];
@@ -115,10 +115,35 @@ void HUD::render(PSPGU& gu, const TextureManager& tex,
     uint32_t rpmCol = (v.rpm > 0.82f) ? abgr(236, 68, 52) : abgr(92, 198, 118);
     gu.drawRect2D(356, 248, rpmBar, 6, rpmCol);
 
-    // Bottom-left: Compact controls + damage indicator
-    gu.drawRect2D(8, 238, 222, 26, panel);
-    std::snprintf(buf, sizeof(buf), "SQ:БОТ TR:КАМ ST:МЕНЮ SL:ВЫХ  DMG:%d%%", static_cast<int>(v.damage));
-    drawText(tex, 13, 247, 0.72f, muted, buf);
+    // Physics telemetry: live tire contact, suspension travel and chassis response.
+    // This is intentionally always visible so physical behavior can be verified in-game.
+    gu.drawRect2D(8, 174, 230, 90, panel);
+    float latG = v.speed * v.angularVel / 9.81f;
+    std::snprintf(buf, sizeof(buf), "PHYS  GRIP %.2f  LAT %+.2fG", surfaceGrip, latG);
+    drawText(tex, 14, 180, 0.82f, accent, buf);
+    std::snprintf(buf, sizeof(buf), "P %+.1f  R %+.1f  LAT %.1fm  OFF %.0f%%",
+                  v.pitch * 57.29578f, v.roll * 57.29578f,
+                  signedLat, v.offRoadFactor * 100.0f);
+    drawText(tex, 14, 193, 0.72f, muted, buf);
+
+    const char* wheelNames[4] = {"FL", "FR", "RL", "RR"};
+    const float barX[4] = {38.0f, 88.0f, 138.0f, 188.0f};
+    for (int i = 0; i < 4; ++i) {
+        const WheelState& w = v.wheels[i];
+        drawText(tex, barX[i] - 22.0f, 211, 0.68f, w.grounded ? white : accent, wheelNames[i]);
+        gu.drawRect2D(barX[i], 211, 36, 7, abgr(44, 50, 58, 230));
+        float compW = clampf(w.compression, 0.0f, 1.0f) * 36.0f;
+        uint32_t compCol = !w.grounded ? abgr(232, 166, 48) :
+                           (w.compression > 0.82f ? abgr(232, 76, 58) : abgr(82, 194, 124));
+        gu.drawRect2D(barX[i], 211, compW, 7, compCol);
+        std::snprintf(buf, sizeof(buf), "%d", static_cast<int>(w.compression * 100.0f));
+        drawText(tex, barX[i] + 9.0f, 221, 0.62f, muted, buf);
+    }
+
+    gu.drawRect2D(8, 238, 230, 26, panel);
+    std::snprintf(buf, sizeof(buf), "DMG:%d%%  %s", static_cast<int>(v.damage),
+                  v.braking ? "BRAKE" : (v.throttle > 0.1f ? "THROTTLE" : "COAST"));
+    drawText(tex, 14, 247, 0.72f, muted, buf);
 
     gu.end2D();
 }
