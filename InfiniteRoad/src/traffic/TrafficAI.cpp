@@ -38,7 +38,8 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
                                             longitudinal < -2.0f && longitudinal > -58.0f;
         const bool oncomingApproach = other.direction != car.direction &&
                                       longitudinal > -8.0f && longitudinal < 48.0f;
-        if ((sameDirectionApproach || oncomingApproach) && lateral < 4.8f) {
+        if ((sameDirectionApproach && lateral < 4.8f) ||
+            (oncomingApproach && lateral < 7.0f)) {
             yieldingToEmergency = true;
             break;
         }
