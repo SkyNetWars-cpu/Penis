@@ -22,6 +22,7 @@ private:
     Rng rng_;
     uint16_t nextId_ = 1;
     float hornCooldown_ = 0.0f;
+    float collisionCooldown_ = 0.0f;
 
     TrafficKind pickKind(BiomeId biome);
     void respawnCar(TrafficCar& car, float playerTripDist, const WorldStreamer& world, bool ahead);
