@@ -291,6 +291,29 @@ static void testTrafficOvertakeSafety() {
           "Traffic yields toward its own shoulder for an emergency vehicle approaching from behind");
     check(bot.speed < 20.0f || bot.braking,
           "Traffic slows or brakes to let an approaching emergency vehicle pass");
+
+    // Reverse-direction traffic uses the mirrored passing lane and the same
+    // continuous safety envelope instead of being permanently stuck behind.
+    bot.distAlongRoad = 140.0f;
+    bot.direction = -1;
+    bot.kind = TK_CAR;
+    bot.speed = 20.0f;
+    bot.targetSpeed = 24.0f;
+    bot.laneOff = -clampf(rq.halfWidth * 0.45f, 1.8f, 3.0f);
+    bot.targetLaneOff = bot.laneOff;
+    bot.overtakeTimer = 0.0f;
+    blocker.active = true;
+    blocker.kind = TK_CAR;
+    blocker.direction = -1;
+    blocker.distAlongRoad = 126.0f;
+    blocker.speed = 10.0f;
+    blocker.targetSpeed = 10.0f;
+    blocker.length = 4.2f;
+    blocker.laneOff = bot.laneOff;
+    oncoming.active = false;
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    check(bot.overtakeTimer > 0.0f && bot.targetLaneOff > 0.0f,
+          "Reverse-direction traffic can initiate a safe mirrored pass");
 }
 
 static void testAudioAssetsAndMixer() {
