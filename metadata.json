@@ -1,0 +1,6 @@
+{
+  "name": "AUTONOMOUS CITY: STREET LIFE",
+  "description": "Атмосферный симулятор живого города сверху с автономным такси, физикой транспорта, трафиком, пешеходами, погодой и случайными событиями.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,34 @@
+name: Build Sony PSP EBOOT.PBP
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'psp/**'
+      - '.github/workflows/build-psp.yml'
+  pull_request:
+    paths:
+      - 'psp/**'
+  workflow_dispatch:
+
+jobs:
+  build-psp:
+    runs-on: ubuntu-latest
+    container:
+      image: pspdev/pspdev:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build EBOOT.PBP with PSPSDK
+        working-directory: psp
+        run: |
+          make -j$(nproc)
+          ls -lh EBOOT.PBP
+
+      - name: Upload EBOOT.PBP Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutonomousCity-PSP-EBOOT
+          path: psp/EBOOT.PBP
