@@ -114,9 +114,13 @@ void TrafficManager::update(VehicleState& player, float playerTripDist,
                 if (sVol > outSirenVol) outSirenVol = sVol;
             }
 
+            const TrafficCar& traffic = cars_[i];
+            // Do not collide with traffic on a vertically separated road deck
+            // (e.g. a bridge crossing above/below the player's road).
+            const float verticalClearance = 0.5f * (1.45f + traffic.height) + 0.25f;
+            if (std::fabs(player.pos.y - traffic.pos.y) < verticalClearance) {
             // Oriented-box SAT collision in both vehicles' local axes.
             // This avoids the oversized world-axis AABB on curved roads.
-            const TrafficCar& traffic = cars_[i];
             const float pfX = std::sin(player.heading), pfZ = std::cos(player.heading);
             const float prX = std::cos(player.heading), prZ = -std::sin(player.heading);
             const float tfX = std::sin(traffic.heading), tfZ = std::cos(traffic.heading);
@@ -170,6 +174,7 @@ void TrafficManager::update(VehicleState& player, float playerTripDist,
                     outHorn = true;
                     hornCooldown_ = 2.5f;
                 }
+            }
             }
         }
     }
