@@ -235,7 +235,7 @@ bool Game::stepAndRender(const InputState& in, float dt) {
     hud_.render(gu_, textures_, vehicle_.getState(), tripDist_,
                 timeOfDay_.getHour(), world_.getBiomes().get(curBiome).nameRu,
                 weather_.getNameRu(), camera_.getModeNameRu(), settings_.autopilot,
-                pStats, eventBannerRu_);
+                vehicle_.getSurfaceGrip(), vehicle_.getSignedLat(), pStats, eventBannerRu_);
 
     if (settings_.paused) {
         menu_.render(gu_, textures_, hud_, settings_);
