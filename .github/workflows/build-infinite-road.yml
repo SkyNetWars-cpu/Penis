@@ -1,0 +1,38 @@
+name: Build Infinite Road (PSP)
+
+on:
+  push:
+    paths:
+      - 'InfiniteRoad/**'
+      - '.github/workflows/build-infinite-road.yml'
+  workflow_dispatch:
+
+jobs:
+  build-psp:
+    runs-on: ubuntu-latest
+    container:
+      image: pspdev/pspdev:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build EBOOT.PBP
+        working-directory: InfiniteRoad
+        run: |
+          make -j$(nproc)
+          test -f EBOOT.PBP
+          ls -lh EBOOT.PBP
+
+      - name: Package PSP release
+        working-directory: InfiniteRoad
+        run: |
+          mkdir -p dist/PSP/GAME/InfiniteRoad/assets/audio
+          cp EBOOT.PBP dist/PSP/GAME/InfiniteRoad/
+          cp -r assets/audio/*.wav dist/PSP/GAME/InfiniteRoad/assets/audio/
+          cd dist && zip -r ../InfiniteRoad-PSP.zip PSP
+
+      - name: Upload EBOOT package
+        uses: actions/upload-artifact@v4
+        with:
+          name: InfiniteRoad-PSP-ZIP
+          path: InfiniteRoad/InfiniteRoad-PSP.zip
