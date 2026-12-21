@@ -22,6 +22,7 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
     float baseLane = clampf(rq.halfWidth * 0.45f, 1.8f, 3.0f) * static_cast<float>(car.direction);
     car.targetLaneOff = baseLane;
     car.braking = false;
+    bool yieldingToEmergency = false;
 
     if (!farMode) {
         // Curvature slowdown
@@ -121,7 +122,6 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
         // Give active emergency vehicles a predictable corridor. A vehicle
         // yields toward the outer shoulder of its own direction (never across
         // the centre line), while reducing speed to let the emergency vehicle pass.
-        bool yieldingToEmergency = false;
         for (int j = 0; j < count; ++j) {
             if (j == selfIdx || !allCars[j].active) continue;
             const TrafficCar& other = allCars[j];
