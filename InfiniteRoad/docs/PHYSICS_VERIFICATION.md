@@ -23,3 +23,26 @@
 5. Verify telemetry and handling in PPSSPP at 30 FPS and on PSP hardware if available.
 
 This checkpoint records implemented behavior separately from unverified runtime behavior.
+
+
+## Autopilot and tire handling update (2026-12-21)
+
+- Autopilot now samples the road at near, mid, and far look-ahead distances and plans corner speed from measured curvature, surface grip, and a braking-distance estimate instead of three fixed curvature buckets.
+- Clear-road cruise target raised from 30.0 m/s to 41.5 m/s (about 149 km/h); the vehicle speed clamp remains 44.0 m/s (about 158 km/h).
+- Passing logic checks for oncoming traffic and vehicles occupying the passing lane. It abandons an unsafe pass and only applies an oncoming-traffic speed reduction when the bot is committed to the left lane.
+- Engine acceleration increased from 11.2 to 12.2 m/s² and high-speed torque falloff reduced, so the car can approach its rated speed instead of asymptotically stalling below it.
+- Replaced direct world-velocity blending with a vehicle-local lateral slip velocity damped by a tire-force acceleration limit derived from surface and weather grip. This is a bounded arcade tire model, not a full Pacejka model or a complete four-wheel force simulation.
+
+### Code checkpoints
+
+- Autopilot look-ahead, curvature/braking planner and safe passing: `aea971d5fe9acd585a8376ac0f61b11f1bd7532a`.
+- Avoid unnecessary braking for oncoming traffic outside a passing maneuver: `30c48e5f1facf69ed329858d47dca18f4ba30cae`.
+- Grip-limited lateral slip model: `74a4bfe3d6cb3df27c0985a20c063ce083dfa13c`.
+- Higher cruise target and stronger acceleration: `69e5e71c753b46a3bf8849444e330b63afa98e7e`, `2528121052e7ab2ad1bfc84d5e2823ded0c75066`.
+
+### Validation status
+
+- PSP CI passed for the initial autopilot and safe-passing revisions (workflow runs 50899673970 and 50899723772).
+- The later cruise/engine tuning commits are awaiting their PSP CI result.
+- CI builds the PSP executable; it does not run the host simulation test suite or validate handling in PPSSPP.
+- Runtime driving, overtaking edge cases, braking points, and maximum-speed behavior still require in-game verification.
