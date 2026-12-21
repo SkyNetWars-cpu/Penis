@@ -85,9 +85,12 @@ void PSPGU::setCamera(const Vec3& eye, const Vec3& target, const Vec3& up,
 }
 
 void PSPGU::begin2D() {
+    // Restore depth writes after translucent 3D passes before drawing overlays.
+    sceGuDepthMask(GU_TRUE);
     sceGuDisable(GU_DEPTH_TEST);
     sceGuDisable(GU_FOG);
     sceGuEnable(GU_BLEND);
+    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
 }
 
 void PSPGU::end2D() {
