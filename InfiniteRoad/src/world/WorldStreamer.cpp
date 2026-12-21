@@ -1,4 +1,5 @@
 #include "WorldStreamer.h"
+#include <algorithm>
 #include <cstring>
 
 namespace ir {
