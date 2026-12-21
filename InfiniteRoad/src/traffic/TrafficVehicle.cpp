@@ -1,4 +1,5 @@
 #include "TrafficVehicle.h"
+#include <algorithm>
 
 namespace ir {
 
