@@ -83,6 +83,8 @@ void TrafficManager::update(VehicleState& player, float playerTripDist,
     else if (b == BIOME_ABANDONED || b == BIOME_SEMI_DESERT || b == BIOME_MOUNTAINS) desiredActive = 6;
 
     int active = 0;
+    bool playerAxesReady = false;
+    float pfX = 0.0f, pfZ = 1.0f, prX = 1.0f, prZ = 0.0f;
     for (int i = 0; i < MAX_TRAFFIC; ++i) {
         if (!cars_[i].active) {
             if (active < desiredActive) {
@@ -124,8 +126,11 @@ void TrafficManager::update(VehicleState& player, float playerTripDist,
             if (std::fabs(player.pos.y - traffic.pos.y) < verticalClearance) {
                 // Oriented-box SAT collision in both vehicles' local axes.
                 // This avoids the oversized world-axis AABB on curved roads.
-                const float pfX = std::sin(player.heading), pfZ = std::cos(player.heading);
-                const float prX = std::cos(player.heading), prZ = -std::sin(player.heading);
+                if (!playerAxesReady) {
+                    pfX = std::sin(player.heading); pfZ = std::cos(player.heading);
+                    prX = std::cos(player.heading); prZ = -std::sin(player.heading);
+                    playerAxesReady = true;
+                }
                 const float tfX = std::sin(traffic.heading), tfZ = std::cos(traffic.heading);
                 const float trX = std::cos(traffic.heading), trZ = -std::sin(traffic.heading);
                 const float dx = player.pos.x - traffic.pos.x;
