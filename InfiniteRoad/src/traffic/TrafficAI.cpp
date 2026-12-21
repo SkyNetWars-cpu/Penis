@@ -45,6 +45,32 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
         }
     }
 
+    if (farMode) {
+        // Keep distant traffic collision-safe without running the full near-field
+        // planner: one linear pass handles following and brake-light anticipation.
+        for (int j = 0; j < count; ++j) {
+            if (j == selfIdx || !allCars[j].active) continue;
+            const TrafficCar& other = allCars[j];
+            if (other.direction != car.direction) continue;
+            const float gap = (other.distAlongRoad - car.distAlongRoad) *
+                              static_cast<float>(car.direction);
+            if (gap <= 0.0f || gap >= 72.0f ||
+                std::fabs(other.laneOff - car.laneOff) >= 2.2f) continue;
+
+            const float closingSpeed = std::max(0.0f, car.speed - other.speed);
+            const float minGap = 0.5f * (car.length + other.length) + 7.0f +
+                                 car.speed * clampf(car.reactionTime, 0.55f, 1.60f);
+            const float reactionGap = minGap + closingSpeed * 0.75f +
+                                      (other.braking ? 9.0f : 0.0f);
+            if (gap < reactionGap + 12.0f) {
+                const float margin = other.braking ? 2.0f : 0.8f;
+                desiredSpeed = std::min(desiredSpeed,
+                    std::max(0.0f, other.speed - margin));
+                if (gap < reactionGap) car.braking = true;
+            }
+        }
+    }
+
     if (!farMode) {
         // Curvature slowdown
         if (std::fabs(rq.curvature) > 0.020f) desiredSpeed = std::min(desiredSpeed, 11.5f);
