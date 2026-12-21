@@ -15,6 +15,7 @@
 #include "../src/audio/AudioLoader.h"
 #include "../src/audio/AudioMixer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
