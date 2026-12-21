@@ -30,10 +30,25 @@ static float g_animSec = 0.0f;
 struct RotationBasis {
     float cr, sr, cp, sp, cy, sy;
 
-    RotationBasis(float yaw, float pitch, float roll)
-        : cr(fastCos(roll)), sr(fastSin(roll)),
-          cp(fastCos(pitch)), sp(fastSin(pitch)),
-          cy(fastCos(yaw)), sy(fastSin(yaw)) {}
+    RotationBasis(float yaw, float pitch, float roll) {
+        // Most world props and all traffic boxes are yaw-only. Avoid four
+        // redundant LUT lookups for zero pitch/roll, and all six for identity.
+        if (pitch == 0.0f && roll == 0.0f) {
+            cr = cp = 1.0f;
+            sr = sp = 0.0f;
+            if (yaw == 0.0f) {
+                cy = 1.0f;
+                sy = 0.0f;
+            } else {
+                cy = fastCos(yaw);
+                sy = fastSin(yaw);
+            }
+        } else {
+            cr = fastCos(roll); sr = fastSin(roll);
+            cp = fastCos(pitch); sp = fastSin(pitch);
+            cy = fastCos(yaw); sy = fastSin(yaw);
+        }
+    }
 
     Vec3 apply(const Vec3& p) const {
         // Roll (Z), Pitch (X), Yaw (Y); trigonometry is shared by all vertices.
