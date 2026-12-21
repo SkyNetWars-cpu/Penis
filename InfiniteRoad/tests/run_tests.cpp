@@ -234,6 +234,8 @@ static void testTrafficOvertakeSafety() {
     bot.width = 1.8f;
     bot.laneOff = clampf(rq.halfWidth * 0.45f, 1.8f, 3.0f);
     bot.targetLaneOff = bot.laneOff;
+    bot.driverAggression = 0.82f;
+    bot.reactionTime = 0.95f;
 
     TrafficCar& blocker = cars[1];
     blocker.active = true;
@@ -350,6 +352,33 @@ static void testTrafficOvertakeSafety() {
     TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
     check(bot.targetLaneOff > bot.laneOff && bot.targetLaneOff > 0.0f,
           "Traffic yields to an approaching emergency vehicle in the opposite lane");
+
+    // A cautious driver reacts to brake lights before reaching the old
+    // fixed-distance threshold, rather than relying on a last-second stop.
+    bot.distAlongRoad = 360.0f;
+    bot.direction = 1;
+    bot.kind = TK_CAR;
+    bot.speed = 22.0f;
+    bot.targetSpeed = 25.0f;
+    bot.driverAggression = 0.12f;
+    bot.reactionTime = 1.30f;
+    bot.laneOff = clampf(rq.halfWidth * 0.45f, 1.8f, 3.0f);
+    bot.targetLaneOff = bot.laneOff;
+    bot.overtakeTimer = 0.0f;
+    blocker.active = true;
+    blocker.kind = TK_CAR;
+    blocker.direction = 1;
+    blocker.distAlongRoad = 386.0f;
+    blocker.speed = 9.0f;
+    blocker.targetSpeed = 9.0f;
+    blocker.length = 4.2f;
+    blocker.laneOff = bot.laneOff;
+    blocker.braking = true;
+    oncoming.active = false;
+    const float speedBeforeBrakeReaction = bot.speed;
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    check(bot.braking && bot.speed < speedBeforeBrakeReaction,
+          "Cautious traffic anticipates a braking vehicle ahead and reduces speed");
 }
 
 static void testAudioAssetsAndMixer() {
