@@ -20,19 +20,25 @@ jobs:
         working-directory: InfiniteRoad
         run: |
           make -j$(nproc)
-          test -f EBOOT.PBP
+          test -s EBOOT.PBP
           ls -lh EBOOT.PBP
 
-      - name: Package PSP release
+      - name: Prepare PSP install folder
         working-directory: InfiniteRoad
         run: |
-          mkdir -p dist/PSP/GAME/InfiniteRoad/assets/audio
-          cp EBOOT.PBP dist/PSP/GAME/InfiniteRoad/
-          cp -r assets/audio/*.wav dist/PSP/GAME/InfiniteRoad/assets/audio/
-          cd dist && zip -r ../InfiniteRoad-PSP.zip PSP
+          PACKAGE_DIR="dist/PSP/GAME/InfiniteRoad"
+          mkdir -p "$PACKAGE_DIR/assets/audio"
+          cp EBOOT.PBP "$PACKAGE_DIR/"
+          find assets/audio -maxdepth 1 -type f -name '*.wav' -exec cp {} "$PACKAGE_DIR/assets/audio/" \;
+          test -s "$PACKAGE_DIR/EBOOT.PBP"
+          echo "Package contents:"
+          find dist/PSP -type f -printf '%P (%s bytes)\n' | sort
 
-      - name: Upload EBOOT package
+      # upload-artifact creates the downloadable ZIP itself; no system 'zip' binary required.
+      - name: Upload InfiniteRoad PSP package
         uses: actions/upload-artifact@v4
         with:
-          name: InfiniteRoad-PSP-ZIP
-          path: InfiniteRoad/InfiniteRoad-PSP.zip
+          name: InfiniteRoad-PSP
+          path: InfiniteRoad/dist/PSP/
+          if-no-files-found: error
+          compression-level: 9
