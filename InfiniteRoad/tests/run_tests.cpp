@@ -5,6 +5,7 @@
 #include "../src/world/WorldStreamer.h"
 #include "../src/vehicle/Vehicle.h"
 #include "../src/traffic/TrafficManager.h"
+#include "../src/traffic/TrafficAI.h"
 #include "../src/environment/TimeOfDay.h"
 #include "../src/environment/WeatherSystem.h"
 #include "../src/graphics/Culling.h"
@@ -214,6 +215,59 @@ static void testVehiclePhysicsAndAutopilot() {
     check(dryV.speed < snowV.speed, "Snow/low grip increases braking distance compared to dry asphalt");
 }
 
+static void testTrafficOvertakeSafety() {
+    WorldStreamer ws;
+    ws.init(424242u);
+    RoadQueryResult rq = ws.queryAtDistance(60.0f);
+    check(rq.valid, "Traffic AI test has a valid road sample");
+    if (!rq.valid) return;
+
+    TrafficCar cars[3]{};
+    TrafficCar& bot = cars[0];
+    bot.active = true;
+    bot.kind = TK_CAR;
+    bot.direction = 1;
+    bot.distAlongRoad = 60.0f;
+    bot.speed = 22.0f;
+    bot.targetSpeed = 25.0f;
+    bot.length = 4.2f;
+    bot.width = 1.8f;
+    bot.laneOff = clampf(rq.halfWidth * 0.45f, 1.8f, 3.0f);
+    bot.targetLaneOff = bot.laneOff;
+
+    TrafficCar& blocker = cars[1];
+    blocker.active = true;
+    blocker.kind = TK_CAR;
+    blocker.direction = 1;
+    blocker.distAlongRoad = 72.0f;
+    blocker.speed = 10.0f;
+    blocker.targetSpeed = 10.0f;
+    blocker.length = 4.2f;
+    blocker.laneOff = bot.laneOff;
+
+    VehicleState player{};
+    RoadQueryResult playerRq = ws.queryAtDistance(5.0f);
+    player.pos = playerRq.valid ? playerRq.roadCenter : Vec3{1000.0f, 0.0f, 1000.0f};
+
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    check(bot.overtakeTimer > 0.0f && bot.targetLaneOff < 0.0f,
+          "Traffic AI starts a pass when the passing lane is clear");
+
+    TrafficCar& oncoming = cars[2];
+    oncoming.active = true;
+    oncoming.kind = TK_CAR;
+    oncoming.direction = -1;
+    oncoming.distAlongRoad = 88.0f;
+    oncoming.speed = 24.0f;
+    oncoming.targetSpeed = 24.0f;
+    oncoming.length = 4.2f;
+    oncoming.laneOff = bot.targetLaneOff;
+
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    check(bot.overtakeTimer <= 0.0f && bot.targetLaneOff > 0.0f,
+          "Traffic AI aborts an active pass when oncoming traffic enters the passing lane");
+}
+
 static void testAudioAssetsAndMixer() {
     static const char* paths[SFX_COUNT] = {
         "assets/audio/engine_idle.wav", "assets/audio/engine_rev.wav",
@@ -271,6 +325,7 @@ int main() {
     testRoadContinuityAndDiversity();
     testSeedDeterminism();
     testVehiclePhysicsAndAutopilot();
+    testTrafficOvertakeSafety();
     testAudioAssetsAndMixer();
 
     if (g_failures == 0) {
