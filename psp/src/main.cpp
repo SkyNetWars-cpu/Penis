@@ -100,7 +100,7 @@ int main() {
         }
 
         renderer.render(core);
-        audio.update(core, dt);
+        audio.sync(core);
     }
 
     saveSys.save(core.economy.data);

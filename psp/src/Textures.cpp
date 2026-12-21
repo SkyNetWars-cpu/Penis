@@ -34,7 +34,6 @@ static const uint8_t FONT_ASCII[64][7] = {
 };
 
 // Rows 4..6: Cyrillic uppercase А..Я (32 glyphs) + Ё (slot 96)
-// Packed in glyph indices 64..96 inside 128x64 atlas (16 cols x 8 rows)
 static const uint8_t FONT_CYR[33][7] = {
     {14,17,17,31,17,17,17}, // А
     {31,16,16,30,17,17,30}, // Б
@@ -71,61 +70,85 @@ static const uint8_t FONT_CYR[33][7] = {
     {10,0,31,16,30,16,31},  // Ё
 };
 
-void ProceduralTextures::init() {
+static uint32_t* uploadTex(uint8_t*& vramCursor, uint32_t* src, int w, int h) {
+    if (!vramCursor) return src;
+    size_t bytes = static_cast<size_t>(w) * static_cast<size_t>(h) * sizeof(uint32_t);
+    uint32_t* dst = reinterpret_cast<uint32_t*>(vramCursor);
+    std::memcpy(dst, src, bytes);
+    vramCursor += (bytes + 15u) & ~15u;
+    return dst;
+}
+
+void ProceduralTextures::init(uint8_t* vramBase) {
     FastRng rng(404);
 
-    // 1. Asphalt grain (64x64)
-    for (int i = 0; i < 64 * 64; ++i) {
-        int n = rng.rangeInt(-12, 12);
-        s_asphalt[i] = abgr(static_cast<uint8_t>(clampf(52 + n, 30, 80)),
-                            static_cast<uint8_t>(clampf(56 + n, 32, 84)),
-                            static_cast<uint8_t>(clampf(66 + n, 40, 96)));
+    // 1. Rich asphalt grain with subtle tire wear bands (64x64)
+    for (int y = 0; y < 64; ++y) {
+        int wear = ((y >= 12 && y <= 22) || (y >= 42 && y <= 52)) ? -4 : 0;
+        for (int x = 0; x < 64; ++x) {
+            int n = rng.rangeInt(-10, 10) + wear;
+            s_asphalt[y * 64 + x] = abgr(
+                static_cast<uint8_t>(clampf(50 + n, 28, 76)),
+                static_cast<uint8_t>(clampf(55 + n, 32, 82)),
+                static_cast<uint8_t>(clampf(66 + n, 40, 96)));
+        }
     }
-    asphalt = {64, 64, s_asphalt};
 
-    // 2. Old Town cobblestone (64x64)
+    // 2. Old Town warm cobblestone (64x64)
     for (int y = 0; y < 64; ++y) {
         int row = y / 8;
         int off = (row & 1) ? 8 : 0;
         for (int x = 0; x < 64; ++x) {
             bool mortar = (y % 8 == 0) || ((x + off) % 16 == 0);
-            if (mortar) s_cobble[y * 64 + x] = abgr(58, 48, 40);
-            else {
-                int v = ((row * 7 + ((x + off) / 16) * 13) % 14) - 7;
-                s_cobble[y * 64 + x] = abgr(static_cast<uint8_t>(108 + v),
-                                            static_cast<uint8_t>(94 + v),
-                                            static_cast<uint8_t>(82 + v));
-            }
-        }
-    }
-    cobble = {64, 64, s_cobble};
-
-    // 3. Park grass noise (64x64)
-    for (int i = 0; i < 64 * 64; ++i) {
-        int n = rng.rangeInt(-14, 14);
-        s_grass[i] = abgr(static_cast<uint8_t>(clampf(62 + n, 38, 92)),
-                          static_cast<uint8_t>(clampf(98 + n, 64, 132)),
-                          static_cast<uint8_t>(clampf(58 + n, 34, 88)));
-    }
-    grass = {64, 64, s_grass};
-
-    // 4. 3D Building facade with window grid (64x64)
-    for (int y = 0; y < 64; ++y) {
-        for (int x = 0; x < 64; ++x) {
-            int gx = x % 16, gy = y % 16;
-            bool win = (gx >= 3 && gx <= 12 && gy >= 3 && gy <= 11);
-            if (win) {
-                bool shine = (gx <= 6 && gy <= 6);
-                s_facade[y * 64 + x] = shine ? abgr(175, 198, 218) : abgr(120, 140, 158);
+            if (mortar) {
+                s_cobble[y * 64 + x] = abgr(52, 44, 38);
             } else {
-                int n = rng.rangeInt(-8, 8);
-                s_facade[y * 64 + x] = abgr(static_cast<uint8_t>(220 + n),
-                                            static_cast<uint8_t>(218 + n),
-                                            static_cast<uint8_t>(212 + n));
+                int bevel = (y % 8 == 1 || (x + off) % 16 == 1) ? 10 : 0;
+                int v = ((row * 7 + ((x + off) / 16) * 13) % 16) - 8 + bevel;
+                s_cobble[y * 64 + x] = abgr(
+                    static_cast<uint8_t>(clampf(114 + v, 72, 160)),
+                    static_cast<uint8_t>(clampf(98 + v, 62, 144)),
+                    static_cast<uint8_t>(clampf(86 + v, 54, 132)));
             }
         }
     }
-    facade = {64, 64, s_facade};
+
+    // 3. Layered park grass (64x64)
+    for (int y = 0; y < 64; ++y) {
+        int stripe = ((y / 16) & 1) ? 5 : -3;
+        for (int x = 0; x < 64; ++x) {
+            int n = rng.rangeInt(-12, 12) + stripe;
+            s_grass[y * 64 + x] = abgr(
+                static_cast<uint8_t>(clampf(58 + n, 36, 92)),
+                static_cast<uint8_t>(clampf(104 + n, 68, 142)),
+                static_cast<uint8_t>(clampf(56 + n, 34, 88)));
+        }
+    }
+
+    // 4. Architectural building facade with window mullions & floor cornices (64x64)
+    for (int y = 0; y < 64; ++y) {
+        int gy = y % 16;
+        bool cornice = (gy == 0 || gy == 15);
+        for (int x = 0; x < 64; ++x) {
+            int gx = x % 16;
+            bool win = (gx >= 3 && gx <= 12 && gy >= 3 && gy <= 11);
+            bool mullion = (gx == 7 || gy == 7);
+            if (win && !mullion) {
+                bool shine = (gx <= 6 && gy <= 6);
+                s_facade[y * 64 + x] = shine ? abgr(186, 212, 232) : abgr(104, 128, 150);
+            } else if (win && mullion) {
+                s_facade[y * 64 + x] = abgr(170, 178, 186);
+            } else if (cornice) {
+                s_facade[y * 64 + x] = abgr(192, 190, 184);
+            } else {
+                int n = rng.rangeInt(-7, 7);
+                s_facade[y * 64 + x] = abgr(
+                    static_cast<uint8_t>(clampf(228 + n, 200, 245)),
+                    static_cast<uint8_t>(clampf(225 + n, 198, 242)),
+                    static_cast<uint8_t>(clampf(218 + n, 192, 236)));
+            }
+        }
+    }
 
     // 5. Soft radial glow (64x64)
     for (int y = 0; y < 64; ++y) {
@@ -133,11 +156,10 @@ void ProceduralTextures::init() {
             float dx = (x - 31.5f) / 31.5f;
             float dy = (y - 31.5f) / 31.5f;
             float a = clampf(1.0f - std::sqrt(dx * dx + dy * dy), 0.0f, 1.0f);
-            a *= a;
-            s_glow[y * 64 + x] = abgr(255, 255, 255, static_cast<uint8_t>(a * 255.0f));
+            a = a * a * (1.25f - 0.25f * a);
+            s_glow[y * 64 + x] = abgr(255, 255, 255, static_cast<uint8_t>(clampf(a, 0.0f, 1.0f) * 255.0f));
         }
     }
-    glow = {64, 64, s_glow};
 
     // 6. Combined ASCII + Cyrillic 8x8 atlas (128x64: 16 cols x 8 rows)
     std::memset(s_font, 0, sizeof(s_font));
@@ -155,7 +177,15 @@ void ProceduralTextures::init() {
     };
     for (int i = 0; i < 64; ++i) blit(i, FONT_ASCII[i]);
     for (int i = 0; i < 33; ++i) blit(64 + i, FONT_CYR[i]);
-    font = {128, 64, s_font};
+
+    // Upload all 6 textures contiguously into fast PSP eDRAM (total = 114 KB)
+    uint8_t* cursor = vramBase;
+    asphalt = {64, 64, uploadTex(cursor, s_asphalt, 64, 64)};
+    cobble  = {64, 64, uploadTex(cursor, s_cobble,  64, 64)};
+    grass   = {64, 64, uploadTex(cursor, s_grass,   64, 64)};
+    facade  = {64, 64, uploadTex(cursor, s_facade,  64, 64)};
+    glow    = {64, 64, uploadTex(cursor, s_glow,    64, 64)};
+    font    = {128, 64, uploadTex(cursor, s_font,  128, 64)};
 
     sceKernelDcacheWritebackInvalidateAll();
 }

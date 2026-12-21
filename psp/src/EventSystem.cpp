@@ -29,10 +29,10 @@ bool EventSystem::update(float dt, float simTime, RoadNetwork& net, TrafficManag
     }
 
     spawnTimer -= dt;
-    if (spawnTimer <= 0.0f && getActiveCount() < 3) {
+    if (spawnTimer <= 0.0f && getActiveCount() < 2) {
         EventKind kinds[7] = {EV_ACCIDENT, EV_ROADWORKS, EV_AMBULANCE, EV_FIRE, EV_BREAKDOWN, EV_POLICE_STOP, EV_BUS_CROWD};
         EventKind k = kinds[rng.rangeInt(0, 6)];
-        spawnTimer = rng.range(24.0f, 42.0f);
+        spawnTimer = rng.range(36.0f, 56.0f);
         return trigger(k, simTime, net, traffic, nav, peds, rng, outSpawned);
     }
     return false;
@@ -66,6 +66,10 @@ bool EventSystem::trigger(EventKind kind, float simTime, RoadNetwork& net, Traff
         }
         if (vIdx < 0) { ev.active = false; return false; }
         Vehicle& car = traffic.vehicles[vIdx];
+        const RoadEdge& ce = net.edges[car.currentEdge];
+        // Pull incident vehicle neatly toward the right curb so traffic can pass around it!
+        car.phys.x += (-ce.dirY) * (ce.roadWidth * 0.14f);
+        car.phys.y += ( ce.dirX) * (ce.roadWidth * 0.14f);
         car.phys.vx = car.phys.vy = car.phys.speed = 0.0f;
         ev.vehicleIdx = vIdx;
         ev.edgeId = car.currentEdge;
@@ -73,20 +77,20 @@ bool EventSystem::trigger(EventKind kind, float simTime, RoadNetwork& net, Traff
 
         if (kind == EV_ACCIDENT) {
             car.incident = INC_CRASHED; car.blinker = 3; car.phys.damage = 75.0f;
-            ev.duration = ev.remaining = 32.0f; ev.severity = 2;
-            net.blockEdge(car.currentEdge, 32.0f, simTime, 1);
+            ev.duration = ev.remaining = 22.0f; ev.severity = 2;
+            net.blockEdge(car.currentEdge, 22.0f, simTime, 1);
             std::strncpy(ev.title, "ACCIDENT ON ROAD", sizeof(ev.title) - 1);
             std::strncpy(ev.desc, "LANE BLOCKED - REROUTING", sizeof(ev.desc) - 1);
         } else if (kind == EV_BREAKDOWN) {
             car.incident = INC_BROKEN; car.blinker = 3;
-            ev.duration = ev.remaining = 26.0f; ev.severity = 1;
-            net.blockEdge(car.currentEdge, 26.0f, simTime, 3);
+            ev.duration = ev.remaining = 18.0f; ev.severity = 1;
+            net.blockEdge(car.currentEdge, 18.0f, simTime, 3);
             std::strncpy(ev.title, "VEHICLE BREAKDOWN", sizeof(ev.title) - 1);
             std::strncpy(ev.desc, "HAZARDS ON SHOULDER", sizeof(ev.desc) - 1);
         } else {
             car.incident = INC_PULLED_OVER; car.blinker = 2;
-            ev.duration = ev.remaining = 22.0f; ev.severity = 0;
-            net.blockEdge(car.currentEdge, 22.0f, simTime, 4);
+            ev.duration = ev.remaining = 16.0f; ev.severity = 0;
+            net.blockEdge(car.currentEdge, 16.0f, simTime, 4);
             std::strncpy(ev.title, "POLICE STOP", sizeof(ev.title) - 1);
             std::strncpy(ev.desc, "PATROL CHECKING DRIVER", sizeof(ev.desc) - 1);
         }

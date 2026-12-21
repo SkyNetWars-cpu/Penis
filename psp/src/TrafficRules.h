@@ -6,9 +6,10 @@ namespace ac {
 
 struct RuleResult {
     float targetSpeed;
-    bool blockedByTraffic;
-    bool yieldedToPed;
     bool stoppedAtRed;
+    bool yieldedToPed;
+    bool blockedByTraffic;
+    bool shouldOvertake;
 };
 
 class TrafficRules {

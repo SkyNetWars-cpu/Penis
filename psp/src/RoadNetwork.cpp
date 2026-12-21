@@ -110,7 +110,7 @@ void RoadNetwork::buildCrosswalks() {
 }
 
 void RoadNetwork::updateLights(float dt) {
-    static const float DUR[4] = {9.5f, 2.2f, 9.5f, 2.2f};
+    static const float DUR[4] = {6.5f, 1.5f, 6.5f, 1.5f};
     for (int i = 0; i < nodeCount; ++i) {
         RoadNode& n = nodes[i];
         if (!n.hasTrafficLight) continue;
@@ -124,7 +124,7 @@ void RoadNetwork::updateLights(float dt) {
 
 void RoadNetwork::decayCongestion(float dt) {
     for (int i = 0; i < edgeCount; ++i) {
-        edges[i].congestion = clampf(edges[i].congestion - dt * 14.0f, 0.0f, 80.0f);
+        edges[i].congestion = clampf(edges[i].congestion - dt * 6.5f, 0.0f, 80.0f);
     }
 }
 

@@ -99,25 +99,36 @@ void TrafficManager::init(const RoadNetwork& net, const NavigationSystem& nav, f
         VK_VAN, VK_VAN, VK_TAXI, VK_TAXI, VK_TRUCK,
         VK_TRUCK, VK_BUS, VK_BUS, VK_MOTORCYCLE, VK_MOTORCYCLE, VK_POLICE
     };
-    for (int i = 1; i < MAX_VEHICLES; ++i) {
+    const int activeTraffic = 28;
+    count = activeTraffic;
+    for (int i = 1; i < activeTraffic; ++i) {
         Vehicle& v = vehicles[i];
         v.active = true;
         v.id = static_cast<uint16_t>(i + 1);
         v.phys.fuel = 100.0f;
-        VehicleKind k = (i == MAX_VEHICLES - 2) ? VK_AMBULANCE : (i == MAX_VEHICLES - 1) ? VK_FIRE : MIX[i % 16];
+        VehicleKind k = (i == activeTraffic - 2) ? VK_AMBULANCE : (i == activeTraffic - 1) ? VK_FIRE : MIX[i % 16];
         configureVehicle(v, k, rng);
-        if (k == VK_AMBULANCE || k == VK_FIRE) v.sirenActive = false; // activated on dispatch events!
+        if (k == VK_AMBULANCE || k == VK_FIRE) v.sirenActive = false;
 
-        int eid = (i * 5) % net.edgeCount;
+        int eid = (i * 5 + 3) % net.edgeCount;
+        // Avoid spawning on the exact same edge as taxi or a previous vehicle
+        for (int tries = 0; tries < 12; ++tries) {
+            bool busy = (eid == tx.currentEdge);
+            for (int j = 1; j < i && !busy; ++j) {
+                if (vehicles[j].currentEdge == eid) busy = true;
+            }
+            if (!busy && net.edges[eid].length > 150.0f) break;
+            eid = (eid + 7) % net.edgeCount;
+        }
         const RoadEdge& e = net.edges[eid];
         v.currentEdge = eid;
-        float t = 0.2f + rng.next01() * 0.6f;
+        float t = 0.25f + rng.next01() * 0.5f;
         v.phys.x = e.ax + (e.bx - e.ax) * t;
         v.phys.y = e.ay + (e.by - e.ay) * t;
         v.phys.heading = e.heading;
-        v.phys.vx = e.dirX * 55.0f;
-        v.phys.vy = e.dirY * 55.0f;
-        v.phys.speed = 55.0f;
+        v.phys.vx = e.dirX * 65.0f;
+        v.phys.vy = e.dirY * 65.0f;
+        v.phys.speed = 65.0f;
         v.phys.gear = 2;
         v.sirenPhase = rng.range(0.0f, TWO_PI_F);
         assignNewRoute(v, net, nav, simTime, rng);

@@ -27,10 +27,70 @@ jobs:
           make -j$(nproc)
           ls -lh EBOOT.PBP
 
-      - name: Upload EBOOT.PBP Artifact
+      - name: Upload EBOOT.PBP & SFX
         uses: actions/upload-artifact@v4
         with:
-          name: AutonomousCity-PSP-EBOOT
+          name: psp-eboot-part
           path: |
             psp/EBOOT.PBP
             psp/audio/
+
+  build-voice:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install edge-tts and ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install --quiet edge-tts
+
+      - name: Generate neural Russian voice WAV pack
+        run: |
+          python3 psp/tools/generate_tts_wavs.py
+          ls -lh psp/voice/ | head -n 20
+          echo "Total voice clips: $(ls -1 psp/voice/*.wav | wc -l)"
+
+      - name: Upload voice pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: psp-voice-part
+          path: psp/voice/
+
+  package:
+    needs: [ build-psp, build-voice ]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download EBOOT.PBP & SFX
+        uses: actions/download-artifact@v4
+        with:
+          name: psp-eboot-part
+          path: package
+
+      - name: Download neural Russian voice pack
+        uses: actions/download-artifact@v4
+        with:
+          name: psp-voice-part
+          path: package/voice
+
+      - name: Verify complete PSP folder layout
+        run: |
+          echo "Ready for ms0:/PSP/GAME/AutonomousCity/"
+          ls -la package/
+          echo "audio files: $(ls -1 package/audio/*.wav | wc -l)"
+          echo "voice files: $(ls -1 package/voice/*.wav | wc -l)"
+
+      - name: Upload ready-to-copy AutonomousCity PSP package
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutonomousCity-PSP-Package
+          path: package/

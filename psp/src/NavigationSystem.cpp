@@ -64,9 +64,9 @@ int NavigationSystem::findRoute(const RoadNetwork& net, int startNode, int goalN
             if (closed[e.to]) continue;
 
             float cost = e.length / ((e.speedLimit > 80.0f) ? e.speedLimit : 80.0f);
-            if (e.surface == SURF_COBBLE) cost *= 1.15f;
-            if (smartReroute) cost += e.congestion * 0.08f;
-            if (avoidBlocked && net.isEdgeBlocked(eid, simTime)) cost += 48.0f;
+            if (e.surface == SURF_COBBLE) cost *= 1.18f;
+            if (smartReroute) cost += e.congestion * 1.15f;
+            if (avoidBlocked && net.isEdgeBlocked(eid, simTime)) cost += 280.0f;
 
             float tentG = gScore[cur] + cost;
             if (tentG < gScore[e.to]) {
