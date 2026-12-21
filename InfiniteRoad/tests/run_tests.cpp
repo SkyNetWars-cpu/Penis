@@ -243,6 +243,79 @@ static void testTrafficDriverProfiles() {
           "Heavy vehicles use cautious profiles while emergency vehicles react faster");
 }
 
+static void testTrafficCollisionResponse() {
+    WorldStreamer ws;
+    ws.init(31337u);
+    RoadQueryResult rq = ws.queryAtDistance(50.0f);
+    check(rq.valid, "Traffic collision test has a valid road sample");
+    if (!rq.valid) return;
+
+    const float roadYaw = std::atan2(rq.tangent.x, rq.tangent.z);
+    const Vec3 forward{std::sin(roadYaw), 0.0f, std::cos(roadYaw)};
+    const Vec3 playerPos{rq.roadCenter.x + rq.right.x * 2.5f,
+                         rq.roadY + 0.06f,
+                         rq.roadCenter.z + rq.right.z * 2.5f};
+
+    TrafficManager hitManager;
+    hitManager.init(31337u);
+    TrafficCar& hitCar = hitManager.cars_[0];
+    hitCar.active = true;
+    hitCar.kind = TK_CAR;
+    hitCar.direction = 1;
+    hitCar.distAlongRoad = 50.0f;
+    hitCar.speed = 10.0f;
+    hitCar.targetSpeed = 10.0f;
+    hitCar.length = 4.2f;
+    hitCar.width = 1.8f;
+    hitCar.height = 1.42f;
+    hitCar.laneOff = 2.5f;
+    hitCar.targetLaneOff = 2.5f;
+    hitCar.driverAggression = 0.5f;
+    hitCar.reactionTime = 1.0f;
+
+    VehicleState player{};
+    player.pos = playerPos;
+    player.heading = roadYaw;
+    player.speed = 20.0f;
+    player.vel = {forward.x * 20.0f, 0.0f, forward.z * 20.0f};
+    float passby = 0.0f, siren = 0.0f;
+    bool horn = false;
+    hitManager.update(player, 50.0f, ws, 1.0f / 60.0f, passby, siren, horn);
+    check(player.damage > 0.0f,
+          "Overlapping oriented traffic boxes apply collision damage on impact");
+    check(std::fabs(player.pos.x - playerPos.x) +
+          std::fabs(player.pos.z - playerPos.z) > 0.01f,
+          "Traffic collision separates the player from the vehicle");
+
+    TrafficManager deckManager;
+    deckManager.init(31337u);
+    TrafficCar& deckCar = deckManager.cars_[0];
+    deckCar.active = true;
+    deckCar.kind = TK_CAR;
+    deckCar.direction = 1;
+    deckCar.distAlongRoad = 50.0f;
+    deckCar.speed = 10.0f;
+    deckCar.targetSpeed = 10.0f;
+    deckCar.length = 4.2f;
+    deckCar.width = 1.8f;
+    deckCar.height = 1.42f;
+    deckCar.laneOff = 2.5f;
+    deckCar.targetLaneOff = 2.5f;
+    deckCar.driverAggression = 0.5f;
+    deckCar.reactionTime = 1.0f;
+
+    VehicleState upperPlayer{};
+    upperPlayer.pos = {playerPos.x, playerPos.y + 10.0f, playerPos.z};
+    upperPlayer.heading = roadYaw;
+    upperPlayer.speed = 20.0f;
+    upperPlayer.vel = {forward.x * 20.0f, 0.0f, forward.z * 20.0f};
+    deckManager.update(upperPlayer, 50.0f, ws, 1.0f / 60.0f,
+                       passby, siren, horn);
+    check(upperPlayer.damage == 0.0f &&
+          upperPlayer.pos.x == playerPos.x && upperPlayer.pos.z == playerPos.z,
+          "Vertically separated vehicles do not collide through a road deck");
+}
+
 static void testTrafficOvertakeSafety() {
     WorldStreamer ws;
     ws.init(424242u);
@@ -467,6 +540,7 @@ int main() {
     testSeedDeterminism();
     testVehiclePhysicsAndAutopilot();
     testTrafficDriverProfiles();
+    testTrafficCollisionResponse();
     testTrafficOvertakeSafety();
     testAudioAssetsAndMixer();
 
