@@ -20,6 +20,7 @@
 - shoulder yielding and deceleration for an emergency vehicle approaching from behind;
 - emergency yielding while the regular far-field AI shortcut is active;
 - cautious-driver reaction to a lead vehicle braking while the far-field AI shortcut is active;
+- brake-light activation on the first small deceleration step;
 - bounded per-spawn driver aggression/reaction-time variation and class-specific heavy/emergency profiles;
 - oriented-box collision impulse/damage and no-collision behavior for vertically separated road decks;
 - traffic braking for a stationary player occupying its lane.
