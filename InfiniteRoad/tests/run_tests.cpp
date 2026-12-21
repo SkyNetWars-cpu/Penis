@@ -337,6 +337,19 @@ static void testTrafficOvertakeSafety() {
     TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
     check(bot.targetLaneOff > bot.laneOff && bot.targetLaneOff > 0.0f,
           "Far-field traffic still yields to nearby emergency vehicles");
+
+    // Oncoming emergency vehicles occupy the opposite directional lane, so
+    // their lateral separation is naturally wider than same-direction traffic.
+    bot.distAlongRoad = 260.0f;
+    bot.direction = 1;
+    bot.laneOff = clampf(rq.halfWidth * 0.45f, 1.8f, 3.0f);
+    bot.targetLaneOff = bot.laneOff;
+    oncoming.direction = -1;
+    oncoming.distAlongRoad = 290.0f;
+    oncoming.laneOff = -bot.laneOff;
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    check(bot.targetLaneOff > bot.laneOff && bot.targetLaneOff > 0.0f,
+          "Traffic yields to an approaching emergency vehicle in the opposite lane");
 }
 
 static void testAudioAssetsAndMixer() {
