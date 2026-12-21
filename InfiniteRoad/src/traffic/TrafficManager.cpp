@@ -8,6 +8,7 @@ void TrafficManager::init(uint32_t seed) {
     rng_ = Rng(seed ^ 0x51F2A3B7u);
     nextId_ = 1;
     hornCooldown_ = 0.0f;
+    collisionCooldown_ = 0.0f;
     for (int i = 0; i < MAX_TRAFFIC; ++i) {
         cars_[i] = TrafficCar{};
     }
