@@ -26,7 +26,7 @@ jobs:
         working-directory: InfiniteRoad
         run: |
           mkdir -p build
-          g++ -std=c++17 -O2 -Wall -Wextra -Isrc \
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -Isrc \
             tests/run_tests.cpp \
             src/core/MemoryManager.cpp src/core/PerformanceMonitor.cpp \
             src/world/*.cpp \
