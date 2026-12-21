@@ -22,4 +22,4 @@
 
 ## Проверки
 - `.github/workflows/build-infinite-road.yml` собирает и упаковывает PSP `EBOOT.PBP`.
-- `.github/workflows/test-infinite-road-host.yml` собирает и запускает `tests/run_tests.cpp` на host GCC, включая регрессии трафика, физики, мира и аудио. AABB-отсечение `queryClosest` проверяется сравнением боковой и продольной проекций на серии дорожных точек.
+- `.github/workflows/test-infinite-road-host.yml` собирает и запускает `tests/run_tests.cpp` на host GCC, включая регрессии трафика, физики, мира и аудио. AABB-отсечение `queryClosest` проверяется сравнением боковой и продольной проекций на серии дорожных точек, в том числе после смещения начала координат.
