@@ -79,8 +79,6 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
                                  static_cast<float>(car.direction);
             float lateral = std::fabs(other.laneOff - passLane);
             if (other.direction != car.direction) {
-                float closing = car.speed + other.speed;
-                float ttc = longitudinal / std::max(1.0f, closing);
                 if (longitudinal > -12.0f && longitudinal < 115.0f && lateral < 3.0f) {
                     passLaneClear = false;
                     nearestPassThreat = std::min(nearestPassThreat, longitudinal);
@@ -99,7 +97,13 @@ void TrafficAI::updateCar(TrafficCar& car, int selfIdx, TrafficCar* allCars, int
         if (car.overtakeTimer > 0.0f) {
             if (passLaneClear) {
                 car.targetLaneOff = passLane;
-                car.overtakeTimer = std::max(0.0f, car.overtakeTimer - dt);
+                if (blockedAhead) {
+                    car.overtakeTimer = std::max(car.overtakeTimer, 0.25f);
+                } else {
+                    car.overtakeTimer = std::max(0.0f, car.overtakeTimer - dt);
+                    if (car.overtakeTimer <= 0.0f)
+                        car.targetLaneOff = baseLane;
+                }
             } else {
                 // Abort the manoeuvre instead of staying in the oncoming lane.
                 car.overtakeTimer = 0.0f;
