@@ -314,6 +314,29 @@ static void testTrafficOvertakeSafety() {
     TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
     check(bot.overtakeTimer > 0.0f && bot.targetLaneOff > 0.0f,
           "Reverse-direction traffic can initiate a safe mirrored pass");
+
+    // Far-field traffic normally skips expensive interaction logic, but siren
+    // yielding must remain enabled when the emergency vehicle is still nearby.
+    bot.distAlongRoad = 260.0f;
+    bot.direction = 1;
+    bot.kind = TK_CAR;
+    bot.speed = 20.0f;
+    bot.targetSpeed = 24.0f;
+    bot.laneOff = clampf(rq.halfWidth * 0.45f, 1.8f, 3.0f);
+    bot.targetLaneOff = bot.laneOff;
+    bot.overtakeTimer = 0.0f;
+    blocker.active = false;
+    oncoming.active = true;
+    oncoming.kind = TK_EMERGENCY;
+    oncoming.siren = true;
+    oncoming.direction = 1;
+    oncoming.distAlongRoad = 218.0f;
+    oncoming.laneOff = bot.laneOff;
+    oncoming.speed = 29.0f;
+    oncoming.targetSpeed = 29.0f;
+    TrafficAI::updateCar(bot, 0, cars, 3, player, 5.0f, ws, 1.0f / 30.0f);
+    check(bot.targetLaneOff > bot.laneOff && bot.targetLaneOff > 0.0f,
+          "Far-field traffic still yields to nearby emergency vehicles");
 }
 
 static void testAudioAssetsAndMixer() {
