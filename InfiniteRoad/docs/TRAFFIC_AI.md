@@ -21,7 +21,8 @@
 - emergency yielding while the regular far-field AI shortcut is active;
 - cautious-driver reaction to a lead vehicle braking while the far-field AI shortcut is active;
 - bounded per-spawn driver aggression/reaction-time variation and class-specific heavy/emergency profiles;
-- oriented-box collision impulse/damage and no-collision behavior for vertically separated road decks.
+- oriented-box collision impulse/damage and no-collision behavior for vertically separated road decks;
+- traffic braking for a stationary player occupying its lane.
 
 ## Validation status
 
